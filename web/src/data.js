@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { validateProjectProgressPlan } from './progress';
 
 export const officeEmail = import.meta.env.VITE_OFFICE_EMAIL || 'mashalybasha@gmail.com';
 export const officeUsername = import.meta.env.VITE_OFFICE_USERNAME || 'AE-Designs';
@@ -80,6 +81,17 @@ export async function updateClientDetails(clientId, details, engineerId) {
   await put('clients', updated);
   return updated;
 }
+export async function updateClientProgress(clientId, plan, categories, engineerId) {
+  const saved = await get('clients', clientId);
+  if (!saved || !saved.active) throw new Error('العميل غير موجود أو غير مفعّل');
+  const validated = validateProjectProgressPlan(plan, categories);
+  const updated = {
+    ...saved, progress_items: validated,
+    modified_by_engineer_id:engineerId, synced:false
+  };
+  await put('clients', updated);
+  return validated;
+}
 export async function updateClientSupervision(clientId, value, engineerId) {
   const client = await get('clients', clientId);
   if (!client) throw new Error('العميل غير موجود');
@@ -91,7 +103,7 @@ export async function updateClientSupervision(clientId, value, engineerId) {
 export async function makeClient(data, engineerId) {
   const obj = { id: crypto.randomUUID(), name: data.name.trim(), project_name: data.project?.trim() || null,
     phone: data.phone?.trim() || null, address: data.address?.trim() || null,
-    notes: data.notes?.trim() || null, active: true,
+    notes: data.notes?.trim() || null, active: true, progress_items:{},
     supervision_percent: supervisionPercent(data.supervisionPercent), modified_by_engineer_id: engineerId, synced: false };
   await put('clients', obj); return obj;
 }
@@ -133,7 +145,7 @@ export async function pendingCount() {
   return clients.filter(x => !x.synced).length + transactions.filter(x => !x.synced).length;
 }
 const fields = {
-  clients: 'id,name,project_name,phone,address,notes,active,supervision_percent,modified_by_engineer_id',
+  clients: 'id,name,project_name,phone,address,notes,active,supervision_percent,progress_items,modified_by_engineer_id',
   transactions: 'id,client_id,transaction_type,amount,transaction_date,description,notes,expense_category_id,expense_kind,payment_method,received_by_engineer_id,recorded_by_engineer_id,modified_by_engineer_id,deleted_at,created_at,idempotency_key,supervision_source_deposit_id',
   engineers: 'id,display_name,active', expense_categories: 'id,name,sort_order,active'
 };
