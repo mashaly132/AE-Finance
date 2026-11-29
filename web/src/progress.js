@@ -4,9 +4,13 @@
  * Excluded categories do not contribute to either numerator or denominator.
  */
 export const PROJECT_PROGRESS_STATES = ['pending','completed','excluded'];
+// Keep accounting-only items (such as cleaning) out of completion planning.
+// The name fallback protects offline clients with an older category cache.
+export const isProgressCategoryEligible = category =>
+  Boolean(category && category.counts_toward_progress !== false && category.name !== 'نضافة');
 
 export function projectProgressPlan(categories = [], saved = {}) {
-  const allowed = new Set(categories.map(c => c.id));
+  const allowed = new Set(categories.filter(isProgressCategoryEligible).map(c => c.id));
   const configured = saved && typeof saved === 'object' && !Array.isArray(saved)
     ? Object.entries(saved).filter(([id, row]) => allowed.has(id) && row && typeof row === 'object')
     : [];
@@ -17,7 +21,7 @@ export function projectProgressPlan(categories = [], saved = {}) {
       status: PROJECT_PROGRESS_STATES.includes(row.status) ? row.status : 'pending'
     }
   ]));
-  const active = categories.filter(c => c.active).sort((a,b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, 'ar'));
+  const active = categories.filter(c => c.active && isProgressCategoryEligible(c)).sort((a,b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, 'ar'));
   if (!active.length) return {};
   const usual = Math.floor(10000 / active.length);
   let assigned = 0;
@@ -30,7 +34,7 @@ export function projectProgressPlan(categories = [], saved = {}) {
 
 export function validateProjectProgressPlan(input, categories) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('خطة الإنجاز غير صحيحة');
-  const allowed = new Set(categories.map(c => c.id));
+  const allowed = new Set(categories.filter(isProgressCategoryEligible).map(c => c.id));
   const result = {};
   for (const [id, row] of Object.entries(input)) {
     if (!allowed.has(id)) throw new Error('الخطة فيها بند غير موجود في قائمة المصروفات');
