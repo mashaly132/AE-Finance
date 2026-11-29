@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projectProgressPlan, projectProgressSummary, validateProjectProgressPlan } from './progress.js';
+import { projectProgressPlan, projectProgressSummary, validateProjectProgressPlan, isProgressCategoryEligible } from './progress.js';
 
 const categories = [
   {id:'plumbing',name:'تأسيس سباكة',sort_order:1,active:true},
@@ -55,4 +55,33 @@ test('invalid weights and statuses do not get saved',()=>{
   assert.throws(()=>validateProjectProgressPlan({plumbing:{weight:20,status:'deleted'}},categories));
   assert.throws(()=>validateProjectProgressPlan({unknown:{weight:20,status:'pending'}},categories));
   assert.deepEqual(validateProjectProgressPlan({plumbing:{weight:12.25,status:'completed'}},categories),{plumbing:{weight:12.25,status:'completed'}});
+});
+
+test('cleaning appears in expenses but never in a new completion plan',()=>{
+  const cleaning={id:'cleaning',name:'نضافة',sort_order:4,active:true,counts_toward_progress:false};
+  const cats=[...categories,cleaning];
+  assert.equal(isProgressCategoryEligible(cleaning),false);
+  const plan=projectProgressPlan(cats,{});
+  assert.equal(Object.prototype.hasOwnProperty.call(plan,'cleaning'),false);
+  assert.equal(Object.values(plan).reduce((n,x)=>n+Math.round(x.weight*100),0),10000);
+});
+test('cleaning cannot enter plans even if formerly saved or edited',()=>{
+  const cleaning={id:'cleaning',name:'نضافة',active:true,counts_toward_progress:false};
+  const cats=[...categories,cleaning];
+  const stored={plumbing:{weight:70,status:'completed'},cleaning:{weight:30,status:'completed'}};
+  const cleaned=projectProgressPlan(cats,stored);
+  assert.deepEqual(Object.keys(cleaned),['plumbing']);
+  assert.equal(projectProgressSummary(cleaned).percent,100);
+  assert.throws(()=>validateProjectProgressPlan(stored,cats),/غير موجود/);
+});
+test('offline stale categories also exclude cleaning by its name',()=>{
+  const stale={id:'cleaning',name:'نضافة',active:true,sort_order:4};
+  assert.equal(isProgressCategoryEligible(stale),false);
+  const plan=projectProgressPlan([...categories,stale],{});
+  assert.equal(plan.cleaning,undefined);
+});
+test('any other category marked accounting-only never affects completion',()=>{
+  const supplies={id:'supplies',name:'مصاريف إدارية',active:true,counts_toward_progress:false};
+  const plan=projectProgressPlan([...categories,supplies],{});
+  assert.equal(plan.supplies,undefined);
 });
