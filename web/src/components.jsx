@@ -103,7 +103,7 @@ function ExpenseBreakdown({ groups }) {
     </div>
   </div>;
 }
-function AuthLogin({ onLogin, busy }) {
+function AuthLogin({ onLogin, onClientLogin, busy }) {
   const [username,setUsername]=useState(''),[password,setPassword]=useState(''),[show,setShow]=useState(false),[error,setError]=useState('');
   return <div className="auth-shell"><div className="auth-art"><div className="auth-art-inner"><span className="eyebrow light">AE FINANCE / STUDIO MANAGEMENT</span><h1>إدارة مالية<br/>أبسط. أذكى.<br/>أوضح.</h1><p>كل حركة مالية للمكتب في مكان واحد، وبنفس الهوية اللي تعرفها.</p><div className="art-graphic"><span></span><span></span><span></span><span></span></div></div></div>
     <main className="auth-main"><div className="auth-panel"><Logo size="auth"/><span className="eyebrow">مساحة عمل خاصة بالمكتب</span><h1>أهلًا بيك من جديد</h1><p className="muted">سجّل دخولك باسم المستخدم وكلمة المرور</p>
@@ -112,7 +112,9 @@ function AuthLogin({ onLogin, busy }) {
         <Field label="كلمة المرور"><div className="password-wrap"><input type={show?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required/><IconButton title={show?'إخفاء كلمة المرور':'إظهار كلمة المرور'} onClick={()=>setShow(v=>!v)}>{show?<EyeOff size={18}/>:<Eye size={18}/>}</IconButton></div></Field>
         {error&&<div className="inline-error" role="alert"><AlertCircle size={16}/>{error}</div>}
         <Button type="submit" disabled={busy} className="auth-submit">{busy?<RefreshCw className="spin" size={18}/>:<ArrowLeft size={18}/>} {busy?'جاري الدخول...':'دخول المكتب'}</Button>
-      </form><p className="login-footer"><LockKeyhole size={14}/> الحساب مخصص للمكتب فقط</p>
+      </form>
+      {onClientLogin&&<div className="portal-login-access"><span>عندك كود متابعة مشروعك؟</span><Button variant="outline" onClick={onClientLogin}><UserRound size={18}/> تسجيل دخول عميل</Button></div>}
+      <p className="login-footer"><LockKeyhole size={14}/> الحساب مخصص للمكتب فقط</p>
     </div></main></div>;
 }
 function PinGate({ engineers, statuses, onVerify, onSetup, onLogout, busy }) {
@@ -319,7 +321,7 @@ function ManageList({ title, rows, isEngineer, onClose, onAdd, onToggle, loading
   const [name,setName]=useState('');
   return <Modal title={title} onClose={onClose}><form className="inline-add" onSubmit={e=>{e.preventDefault();onAdd(name).then(()=>setName(''));}}><input placeholder={isEngineer?'اسم المهندس':'اسم البند'} value={name} onChange={e=>setName(e.target.value)} required/><Button type="submit" disabled={loading}><Plus size={17}/> إضافة</Button></form><div className="manage-list">{rows.map(r=><label className="manage-item" key={r.id}><span><b>{isEngineer?r.display_name:r.name}</b><small>{r.active?'مفعّل':'موقوف'}</small></span><input type="checkbox" checked={r.active} onChange={e=>onToggle(r.id,e.target.checked)}/></label>)}</div></Modal>;
 }
-function ReportDocument({ rows, clients=[], clientLabel, from, to }) {
+function ReportDocument({ rows, clients=[], clientLabel, from, to, progressSummary=null, progressPlan=null, progressCategories=[] }) {
   const m=reportMetrics(rows),expenses=groupExpenses(rows),deposits=groupDeposits(rows);
   const due=clients.reduce((total,c)=>{
     const spent=rows.filter(t=>t.client_id===c.id && t.transaction_type==='expense').reduce((s,t)=>s+t.cents,0);
@@ -327,6 +329,20 @@ function ReportDocument({ rows, clients=[], clientLabel, from, to }) {
   },0);
   const outstanding=Math.max(0,due-m.sup);
   return <div className="report-document" dir="rtl"><div className="doc-head"><div className="doc-brand"><Logo size="report"/><div><strong>AE FINANCE</strong><span>تقرير حسابات المكتب</span></div></div><div className="doc-date">{dateAr(isoToday())}</div></div><div className="doc-meta">{clientLabel} {from?` | من ${dateAr(from)}`:''} {to?` | حتى ${dateAr(to)}`:''}</div>
+    {progressSummary&&<section className="portal-pdf-progress">
+      <h3>نسبة إنجاز المشروع: {Number(progressSummary.percent).toLocaleString('en-US')}%</h3>
+      <div className="portal-pdf-track"><div style={{width:`${progressSummary.percent}%`}}/></div>
+      <table><thead><tr><th>البند</th><th>الوزن</th><th>الحالة</th></tr></thead><tbody>
+        {Object.entries(progressPlan||{}).map(([id,item])=>{
+          const category=progressCategories.find(c=>c.id===id);
+          if(!category||category.counts_toward_progress===false||category.name==='نضافة')return null;
+          return <tr key={id}><td>{category.name}</td>
+            <td>{Number(item.weight).toLocaleString('en-US')}%</td>
+            <td>{item.status==='completed'?'مكتمل':item.status==='excluded'?'مستبعد من الإنجاز':'قيد التنفيذ'}</td>
+          </tr>;
+        })}
+      </tbody></table>
+    </section>}
     <div className="doc-kpis"><div><span>الإيداعات</span><b>{formatMoney(m.dep)}</b></div><div><span>المصروفات</span><b>{formatMoney(m.exp)}</b></div><div><span>الإشراف المستحق</span><b>{formatMoney(due)}</b></div><div><span>الإشراف المحصّل يدويًا</span><b>{formatMoney(m.sup)}</b></div><div><span>الإشراف المتبقي</span><b>{formatMoney(outstanding)}</b></div><div><span>الرصيد بعد التحصيل</span><b>{formatMoney(m.dep-m.exp-m.sup)}</b></div></div>
     <h3>بنود المصروفات — خامات ومصنعية</h3>
     <table className="expense-report-table">
