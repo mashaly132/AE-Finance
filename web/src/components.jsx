@@ -15,7 +15,7 @@ import {
 } from './data';
 import { exportExcel, exportPdf, groupExpenses, groupDeposits, reportMetrics } from './export';
 import { OFFICE_LOGO_EVENT, cachedOfficeLogo, loadOfficeLogo } from './brand';
-import { projectProgressPlan, projectProgressSummary, validateProjectProgressPlan } from './progress';
+import { projectProgressPlan, projectProgressSummary, validateProjectProgressPlan, isProgressCategoryEligible } from './progress';
 import './style.css';
 
 const methods = { cash:'نقدي', instapay:'InstaPay', vodafone_cash:'Vodafone Cash' };
@@ -181,11 +181,11 @@ function ProjectProgressEditor({ client, categories, onClose, onSave, saving=fal
   const [addCategory,setAddCategory]=useState('');
   const [error,setError]=useState('');
   const summary=projectProgressSummary(plan);
-  const byId=new Map(categories.map(cat=>[cat.id,cat]));
+  const byId=new Map(categories.filter(isProgressCategoryEligible).map(cat=>[cat.id,cat]));
   const includedRows=Object.keys(plan).filter(id=>byId.has(id))
     .sort((a,b)=>(plan[a].status==='excluded')-(plan[b].status==='excluded') ||
       ((byId.get(a).sort_order||0)-(byId.get(b).sort_order||0)));
-  const available=categories.filter(cat=>cat.active&&!Object.prototype.hasOwnProperty.call(plan,cat.id));
+  const available=categories.filter(cat=>cat.active&&isProgressCategoryEligible(cat)&&!Object.prototype.hasOwnProperty.call(plan,cat.id));
   const updateItem=(id,change)=>setPlan(current=>({...current,[id]:{...current[id],...change}}));
   const save=async e=>{
     e.preventDefault();
