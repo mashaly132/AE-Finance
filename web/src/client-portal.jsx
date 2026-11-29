@@ -80,6 +80,52 @@ export function ClientPortalAccess({ client, engineerId, onClose }) {
   </Modal>;
 }
 
+// Creates initial codes for clients who do not have one, without invalidating
+// already distributed codes. Results are displayed only for this one session.
+export function BulkClientPortalCodes({clients,engineerId,onClose}) {
+  const [existing,setExisting]=useState([]);
+  const [generated,setGenerated]=useState([]);
+  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  useEffect(()=>{
+    let mounted=true;
+    (async()=>{
+      const {data,error}=await supabase.from('client_portal_access').select('client_id');
+      if(error)throw error;
+      if(mounted){setExisting((data||[]).map(r=>r.client_id));setLoading(false);}
+    })().catch(e=>{if(mounted){setError(e?.message||'تعذر تحميل الأكواد');setLoading(false);}});
+    return()=>{mounted=false;};
+  },[]);
+  const missing=clients.filter(c=>c.active&&!existing.includes(c.id));
+  const createAll=async()=>{
+    setError('');setBusy(true);
+    try{
+      for(const client of missing){
+        const code=await createClientAccessCode(client.id,engineerId);
+        setGenerated(current=>[...current,{id:client.id,name:client.name,code}]);
+        setExisting(current=>[...current,client.id]);
+      }
+    }catch(e){setError('اتعمل جزء من الأكواد، لكن حصلت مشكلة: '+(e?.message||'حاول تاني'));}
+    finally{setBusy(false);}
+  };
+  const copyAll=async()=>{
+    const output=generated.map(c=>`${c.name}: ${c.code}`).join('\n');
+    try{await navigator.clipboard.writeText(output);}catch{setError('انسخ الأكواد الظاهرة يدويًا.');}
+  };
+  return <Modal title="أكواد متابعة العملاء" subtitle="إنشاء كود آمن لكل عميل جديد" onClose={onClose}>
+    <div className="portal-admin-box">
+      <p className="portal-security-notice">هتعمل كود منفصل لكل عميل لسه ما عندوش كود. الأكواد الحالية مش هتتغير. احتفظ بالأكواد الجديدة دلوقتي لأنها مش هتظهر تاني بعد إغلاق النافذة.</p>
+      <p className="portal-summary-count">{loading?'جارٍ التحميل...':`${existing.length} عميل عنده كود • ${missing.length} عميل بدون كود`}</p>
+      {error&&<p className="inline-error" role="alert">{error}</p>}
+      {missing.length>0&&<Button disabled={loading||busy} onClick={createAll}><KeyRound size={17}/>{busy?'بننشئ الأكواد...':`إنشاء أكواد ${missing.length} عميل`}</Button>}
+      {generated.length>0&&<div className="portal-bulk-created"><strong>الأكواد الجديدة</strong>
+        {generated.map(r=><div key={r.id}><span>{r.name}</span><code dir="ltr">{r.code}</code></div>)}
+        <Button variant="outline" onClick={copyAll}><Copy size={16}/> نسخ جميع الأكواد</Button>
+      </div>}
+      {!loading&&!missing.length&&!generated.length&&<p className="portal-all-created">كل العملاء النشطين عندهم كود بالفعل. لو عايز تغيّر كود عميل، افتح صفحته واضغط «كود دخول العميل».</p>}
+      <p className="portal-client-link">صفحة دخول العميل: ae-finance-react.vercel.app/#/client</p>
+    </div>
+  </Modal>;
+}
 export function ClientPortal({ onBack }) {
   const [code,setCode]=useState(''),[show,setShow]=useState(false),[details,setDetails]=useState(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
