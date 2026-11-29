@@ -4,73 +4,117 @@ import { Logo, Button, Modal, ProjectProgressBar, ReportDocument, ExpenseBreakdo
 import { supabase, url, key, dateAr, formatMoney, isoToday, hydrateTransactions } from './data';
 import { exportPdf, groupExpenses, reportMetrics } from './export';
 import { projectProgressPlan, projectProgressSummary } from './progress';
-import { generateClientPortalCode, hashClientPortalCode } from './client-portal-code';
 
-// The code is shown to office staff only once, at creation or rotation.
-// All other office lookups expose activation status, NEVER the plaintext code.
-export async function createClientAccessCode(clientId,engineerId) {
-  if(!supabase)throw new Error('اتصال المكتب غير متاح');
-  const code=generateClientPortalCode();
-  const code_hash=await hashClientPortalCode(code);
-  const {error}=await supabase.from('client_portal_access').upsert({
-    client_id:clientId,code_hash,enabled:true,modified_by_engineer_id:engineerId,updated_at:new Date().toISOString()
-  },{onConflict:'client_id'});
-  if(error)throw error;
-  return code;
+// Staff-only endpoint encrypts codes on the server and returns them to authorized
+// office accounts. The browser never gets the encryption key or service role.
+async function officePortalRequest(action, details={}) {
+  if(!supabase) throw new Error('اتصال المكتب غير متاح');
+  const {data,error}=await supabase.functions.invoke('client-portal-admin',{
+    body:{action,...details}
+  });
+  if(error){
+    let message=error.message||'تعذر تحميل كود العميل';
+    try{
+      if(error.context && typeof error.context.json==='function'){
+        const body=await error.context.json();
+        if(body?.error)message=body.error;
+      }
+    }catch{}
+    throw new Error(message);
+  }
+  return data;
+}
+export async function createClientAccessCode(clientId,engineerId,rotate=false) {
+  const result=await officePortalRequest(rotate?'rotate':'create',{
+    client_id:clientId,engineer_id:engineerId
+  });
+  if(!result?.access?.code)throw new Error('تعذر إنشاء كود العميل');
+  return result.access.code;
 }
 
 export function ClientPortalAccess({ client, engineerId, onClose }) {
-  const [state,setState]=useState(null),[created,setCreated]=useState(''),[loading,setLoading]=useState(true);
-  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[copied,setCopied]=useState(false);
+  const [access,setAccess]=useState(null);
+  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+  const [error,setError]=useState(''),[copied,setCopied]=useState(false);
+  const [legacyValue,setLegacyValue]=useState('');
   useEffect(()=>{
     let active=true;
-    (async()=>{
-      const r=await supabase.from('client_portal_access').select('enabled,updated_at')
-        .eq('client_id',client.id).maybeSingle();
-      if(active){setLoading(false); if(r.error)setError(r.error.message); else setState(r.data);}
-    })().catch(e=>{if(active){setError(e?.message||'تعذر جلب حالة الكود');setLoading(false);}});
+    officePortalRequest('get',{client_id:client.id}).then(result=>{
+      if(active){setAccess(result.access);setLoading(false);}
+    }).catch(e=>{if(active){setError(e?.message||'تعذر تحميل الكود');setLoading(false);}});
     return()=>{active=false;};
   },[client.id]);
-  const create=async()=>{
-    setError('');setBusy(true);setCopied(false);
+  const exists=Boolean(access?.exists);
+  const displayed=access?.code||'';
+  const change=async()=>{
+    if(exists && !window.confirm('تغيير الكود هيلغي الكود القديم فورًا، والعميل هيحتاج الكود الجديد للدخول. متأكد؟'))return;
+    setBusy(true);setError('');setCopied(false);
     try{
-      const code=await createClientAccessCode(client.id,engineerId);
-      setCreated(code);
-      setState({enabled:true,updated_at:new Date().toISOString()});
-    }catch(e){setError(e?.message||'تعذر إنشاء الكود');}finally{setBusy(false);}
+      const result=await officePortalRequest(exists?'rotate':'create',{
+        client_id:client.id,engineer_id:engineerId
+      });
+      setAccess(result.access);
+      setLegacyValue('');
+    }catch(e){setError(e?.message||'تعذر حفظ الكود');}
+    finally{setBusy(false);}
   };
   const toggle=async()=>{
-    setError('');setBusy(true);
+    if(!exists)return;
+    setBusy(true);setError('');
     try{
-      const next=!state.enabled;
-      const {error}=await supabase.from('client_portal_access')
-        .update({enabled:next,updated_at:new Date().toISOString(),modified_by_engineer_id:engineerId})
-        .eq('client_id',client.id);
-      if(error)throw error;
-      setState({...state,enabled:next});
-      setCreated('');
-    }catch(e){setError(e?.message||'تعذر تحديث الحالة');}finally{setBusy(false);}
+      const result=await officePortalRequest('toggle',{
+        client_id:client.id,enabled:!access.enabled,engineer_id:engineerId
+      });
+      setAccess(result.access);
+    }catch(e){setError(e?.message||'تعذر تغيير حالة الكود');}
+    finally{setBusy(false);}
   };
-  const copy=async()=>{try{await navigator.clipboard.writeText(created);setCopied(true);}
-    catch{setError('المتصفح رفض النسخ. انسخ الكود الظاهر يدويًا.');}};
+  const adopt=async e=>{
+    e.preventDefault();
+    setBusy(true);setError('');
+    try{
+      const result=await officePortalRequest('adopt',{
+        client_id:client.id,code:legacyValue.trim()
+      });
+      setAccess(result.access);
+      setLegacyValue('');
+    }catch(e){setError(e?.message||'الكود المدخل غير مطابق');}
+    finally{setBusy(false);}
+  };
+  const copy=async()=>{
+    try{await navigator.clipboard.writeText(displayed);setCopied(true);}
+    catch{setError('المتصفح رفض النسخ، تقدر تحدد الكود وتنسخه يدويًا.');}
+  };
   return <Modal title="كود دخول العميل" subtitle={client.name} onClose={onClose}>
     <div className="portal-admin-box">
       <div className="portal-admin-status">
         <ShieldCheck size={22}/>
-        <div><strong>{loading?'جارٍ فحص الكود...':state?.enabled?'دخول العميل مفعّل':state?'دخول العميل موقوف':'لم يتم إنشاء كود للعميل'}</strong>
-          <small>العميل يشوف حسابه وإنجاز مشروعه ويحمّل PDF فقط، من غير تعديل.</small>
+        <div><strong>{loading?'جارٍ تحميل الكود...':access?.enabled?'دخول العميل مفعّل':exists?'دخول العميل موقوف':'لسه مفيش كود للعميل'}</strong>
+          <small>الكود ظاهر للمهندس في أي وقت. العميل يقدر يتابع المشروع ويحمّل PDF فقط.</small>
         </div>
       </div>
-      <p className="portal-security-notice">الكود سري، بيتعرض لك مرة واحدة عند إنشائه. لو نسيته اعمل كود جديد؛ القديم بيتلغى فورًا.</p>
-      {created&&<div className="portal-new-code">
-        <span>الكود الجديد — انسخه وابعته للعميل بشكل خاص</span>
-        <code dir="ltr">{created}</code>
+      {displayed&&<div className="portal-new-code">
+        <span>كود دخول العميل الحالي — متاح للعرض والنسخ دائمًا من حساب المكتب</span>
+        <code dir="ltr">{displayed}</code>
         <Button variant="outline" onClick={copy}><Copy size={16}/> {copied?'تم النسخ':'نسخ الكود'}</Button>
       </div>}
+      {exists && !displayed && !loading && <div className="portal-legacy-warning">
+        <strong>الكود القديم شغال، لكن مش ممكن استرجاعه تلقائيًا.</strong>
+        <p>الكود ده اتعمل قبل تفعيل حفظ الأكواد المشفّر. لو معاك الكود الحالي، اكتبه هنا عشان يظهر للمهندسين بعد كده من غير ما يتغير على العميل.</p>
+        <form className="portal-legacy-form" onSubmit={adopt}>
+          <input aria-label="الكود القديم الحالي" type="text" dir="ltr" value={legacyValue}
+            placeholder="AF-..." autoComplete="off" spellCheck="false"
+            maxLength={35} onChange={e=>setLegacyValue(e.target.value)} required/>
+          <Button type="submit" disabled={busy||legacyValue.trim().length!==35}>حفظ الكود الحالي وعرضه</Button>
+        </form>
+        <p>ولو الكود مش معاك، اضغط «تغيير كود العميل» واستخدم الجديد. ده هيلغي الكود القديم.</p>
+      </div>}
       {error&&<p className="inline-error" role="alert">{error}</p>}
-      <Button disabled={loading||busy} onClick={create}><KeyRound size={17}/> {busy?'جارٍ الحفظ...':state?'تغيير كود العميل':'إنشاء كود للعميل'}</Button>
-      {state&&<Button variant="outline" disabled={busy||loading} onClick={toggle}>
-        {state.enabled?'إيقاف دخول العميل':'تفعيل دخول العميل'}
+      <Button disabled={loading||busy} onClick={change}>
+        <KeyRound size={17}/> {busy?'جارٍ الحفظ...':exists?'تغيير كود العميل':'إنشاء كود للعميل'}
+      </Button>
+      {exists&&<Button variant="outline" disabled={busy||loading} onClick={toggle}>
+        {access.enabled?'إيقاف دخول العميل':'تفعيل دخول العميل'}
       </Button>}
       <div className="portal-client-link"><span>رابط تسجيل دخول العميل:</span>
         <a href="https://ae-finance-react.vercel.app/#/client" target="_blank" rel="noreferrer">ae-finance-react.vercel.app/#/client</a>
@@ -79,52 +123,66 @@ export function ClientPortalAccess({ client, engineerId, onClose }) {
   </Modal>;
 }
 
-// Creates initial codes for clients who do not have one, without invalidating
-// already distributed codes. Results are displayed only for this one session.
 export function BulkClientPortalCodes({clients,engineerId,onClose}) {
-  const [existing,setExisting]=useState([]);
-  const [generated,setGenerated]=useState([]);
+  const [accesses,setAccesses]=useState([]);
   const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
   useEffect(()=>{
-    let mounted=true;
-    (async()=>{
-      const {data,error}=await supabase.from('client_portal_access').select('client_id');
-      if(error)throw error;
-      if(mounted){setExisting((data||[]).map(r=>r.client_id));setLoading(false);}
-    })().catch(e=>{if(mounted){setError(e?.message||'تعذر تحميل الأكواد');setLoading(false);}});
-    return()=>{mounted=false;};
+    let active=true;
+    officePortalRequest('list').then(result=>{
+      if(active){setAccesses(result.codes||[]);setLoading(false);}
+    }).catch(e=>{if(active){setError(e?.message||'تعذر تحميل أكواد العملاء');setLoading(false);}});
+    return()=>{active=false;};
   },[]);
-  const missing=clients.filter(c=>c.active&&!existing.includes(c.id));
+  const activeClients=clients.filter(c=>c.active);
+  const byId=new Map(accesses.map(item=>[item.client_id,item]));
+  const missing=activeClients.filter(c=>!byId.get(c.id)?.exists);
+  const legacy=activeClients.filter(c=>byId.get(c.id)?.exists&&!byId.get(c.id)?.code);
   const createAll=async()=>{
-    setError('');setBusy(true);
+    setBusy(true);setError('');
     try{
       for(const client of missing){
-        const code=await createClientAccessCode(client.id,engineerId);
-        setGenerated(current=>[...current,{id:client.id,name:client.name,code}]);
-        setExisting(current=>[...current,client.id]);
+        const response=await officePortalRequest('create',{
+          client_id:client.id,engineer_id:engineerId
+        });
+        if(response?.access)setAccesses(current=>[...current,response.access]);
       }
-    }catch(e){setError('اتعمل جزء من الأكواد، لكن حصلت مشكلة: '+(e?.message||'حاول تاني'));}
+    }catch(e){setError('بعض الأكواد اتعملت، لكن فيه مشكلة: '+(e?.message||'حاول مرة تانية'));}
     finally{setBusy(false);}
   };
   const copyAll=async()=>{
-    const output=generated.map(c=>`${c.name}: ${c.code}`).join('\n');
-    try{await navigator.clipboard.writeText(output);}catch{setError('انسخ الأكواد الظاهرة يدويًا.');}
+    const lines=activeClients.map(c=>{
+      const found=byId.get(c.id);
+      return found?.code?`${c.name}: ${found.code}`:null;
+    }).filter(Boolean);
+    try{await navigator.clipboard.writeText(lines.join('\n'));}
+    catch{setError('المتصفح منع النسخ. انسخ الأكواد الظاهرة يدويًا.');}
   };
-  return <Modal title="أكواد متابعة العملاء" subtitle="إنشاء كود آمن لكل عميل جديد" onClose={onClose}>
+  return <Modal title="أكواد متابعة العملاء" subtitle="عرض ونسخ أكواد العملاء" onClose={onClose}>
     <div className="portal-admin-box">
-      <p className="portal-security-notice">هتعمل كود منفصل لكل عميل لسه ما عندوش كود. الأكواد الحالية مش هتتغير. احتفظ بالأكواد الجديدة دلوقتي لأنها مش هتظهر تاني بعد إغلاق النافذة.</p>
-      <p className="portal-summary-count">{loading?'جارٍ التحميل...':`${existing.length} عميل عنده كود • ${missing.length} عميل بدون كود`}</p>
+      <p className="portal-security-notice">أكواد العملاء المتاحة بتظهر هنا بشكل دائم للمهندسين المسجلين في المكتب. كل كود خاص بعميل واحد، ولازم يتبعت له بشكل خاص.</p>
+      <p className="portal-summary-count">{loading?'جارٍ تحميل الأكواد...':`${activeClients.length} عميل نشط • ${missing.length} بدون كود • ${legacy.length} كود قديم محتاج تأكيد`}</p>
       {error&&<p className="inline-error" role="alert">{error}</p>}
-      {missing.length>0&&<Button disabled={loading||busy} onClick={createAll}><KeyRound size={17}/>{busy?'بننشئ الأكواد...':`إنشاء أكواد ${missing.length} عميل`}</Button>}
-      {generated.length>0&&<div className="portal-bulk-created"><strong>الأكواد الجديدة</strong>
-        {generated.map(r=><div key={r.id}><span>{r.name}</span><code dir="ltr">{r.code}</code></div>)}
-        <Button variant="outline" onClick={copyAll}><Copy size={16}/> نسخ جميع الأكواد</Button>
-      </div>}
-      {!loading&&!missing.length&&!generated.length&&<p className="portal-all-created">كل العملاء النشطين عندهم كود بالفعل. لو عايز تغيّر كود عميل، افتح صفحته واضغط «كود دخول العميل».</p>}
-      <p className="portal-client-link">صفحة دخول العميل: ae-finance-react.vercel.app/#/client</p>
+      {missing.length>0&&<Button disabled={loading||busy} onClick={createAll}><KeyRound size={17}/>
+        {busy?'جارٍ إنشاء الأكواد...':`إنشاء أكواد ${missing.length} عميل`}</Button>}
+      <div className="portal-bulk-created">
+        {activeClients.map(c=>{
+          const entry=byId.get(c.id);
+          return <div className="portal-code-row" key={c.id}>
+            <span>{c.name}</span>
+            {entry?.code?<code dir="ltr">{entry.code}</code>:
+              <small>{entry?.exists?'كود قديم — افتح صفحة العميل لحفظه أو تغييره':'لم يتم إنشاء كود'}</small>}
+            {entry?.exists && !entry.enabled&&<small>الكود موقوف</small>}
+          </div>;
+        })}
+        {accesses.some(c=>c.code)&&<Button variant="outline" onClick={copyAll}><Copy size={16}/> نسخ كل الأكواد المتاحة</Button>}
+      </div>
+      <div className="portal-client-link"><span>صفحة دخول العميل:</span>
+        <a href="https://ae-finance-react.vercel.app/#/client" target="_blank" rel="noreferrer">ae-finance-react.vercel.app/#/client</a>
+      </div>
     </div>
   </Modal>;
 }
+
 export function ClientPortal({ onBack }) {
   const [code,setCode]=useState(''),[show,setShow]=useState(false),[details,setDetails]=useState(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
