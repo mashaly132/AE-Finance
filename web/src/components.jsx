@@ -155,12 +155,13 @@ function TransactionForm({ client, type, item, categories, engineers, onClose, o
     <div className="modal-actions"><Button variant="ghost" onClick={onClose}>إلغاء</Button><Button type="submit" disabled={saving}>{saving?'جاري الحفظ...':editing?'حفظ التعديل':'حفظ المعاملة'}</Button></div>
   </form></Modal>;
 }
-function ProjectProgressBar({ summary }) {
+function ProjectProgressBar({ summary, onManage }) {
   const pct = Math.max(0,Math.min(100,Number(summary?.percent)||0));
   return <div className="project-progress-bar">
     <div className="project-progress-heading">
       <span>نسبة إنجاز المشروع</span>
       <strong dir="ltr">{pct.toLocaleString('en-US',{maximumFractionDigits:1})}%</strong>
+      {onManage&&<button className="progress-manage-btn" type="button" onClick={onManage}><Pencil size={14}/> إدارة البنود</button>}
     </div>
     <div className="project-progress-track" role="progressbar"
       aria-label="نسبة إنجاز المشروع" aria-valuemin={0} aria-valuemax={100}
