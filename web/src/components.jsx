@@ -15,6 +15,7 @@ import {
 } from './data';
 import { exportExcel, exportPdf, groupExpenses, groupDeposits, reportMetrics } from './export';
 import { OFFICE_LOGO_EVENT, cachedOfficeLogo, loadOfficeLogo } from './brand';
+import { projectProgressPlan, projectProgressSummary, validateProjectProgressPlan } from './progress';
 import './style.css';
 
 const methods = { cash:'نقدي', instapay:'InstaPay', vodafone_cash:'Vodafone Cash' };
@@ -154,6 +155,90 @@ function TransactionForm({ client, type, item, categories, engineers, onClose, o
     <div className="modal-actions"><Button variant="ghost" onClick={onClose}>إلغاء</Button><Button type="submit" disabled={saving}>{saving?'جاري الحفظ...':editing?'حفظ التعديل':'حفظ المعاملة'}</Button></div>
   </form></Modal>;
 }
+function ProjectProgressBar({ summary }) {
+  const pct = Math.max(0,Math.min(100,Number(summary?.percent)||0));
+  return <div className="project-progress-bar">
+    <div className="project-progress-heading">
+      <span>نسبة إنجاز المشروع</span>
+      <strong dir="ltr">{pct.toLocaleString('en-US',{maximumFractionDigits:1})}%</strong>
+    </div>
+    <div className="project-progress-track" role="progressbar"
+      aria-label="نسبة إنجاز المشروع" aria-valuemin={0} aria-valuemax={100}
+      aria-valuenow={pct}>
+      <div className="project-progress-fill" style={{width:`${pct}%`}}/>
+    </div>
+    <small>{summary?.included
+      ? `${summary.completed} بند مكتمل من ${summary.included} بنود محتسبة`
+      : 'لا توجد بنود داخلة في حساب نسبة الإنجاز'}
+      {summary?.excluded ? ` • ${summary.excluded} مستبعد` : ''}
+    </small>
+  </div>;
+}
+
+function ProjectProgressEditor({ client, categories, onClose, onSave, saving=false }) {
+  const [plan,setPlan]=useState(()=>projectProgressPlan(categories,client?.progress_items));
+  const [addCategory,setAddCategory]=useState('');
+  const [error,setError]=useState('');
+  const summary=projectProgressSummary(plan);
+  const byId=new Map(categories.map(cat=>[cat.id,cat]));
+  const includedRows=Object.keys(plan).filter(id=>byId.has(id))
+    .sort((a,b)=>(plan[a].status==='excluded')-(plan[b].status==='excluded') ||
+      ((byId.get(a).sort_order||0)-(byId.get(b).sort_order||0)));
+  const available=categories.filter(cat=>cat.active&&!Object.prototype.hasOwnProperty.call(plan,cat.id));
+  const updateItem=(id,change)=>setPlan(current=>({...current,[id]:{...current[id],...change}}));
+  const save=async e=>{
+    e.preventDefault();
+    setError('');
+    try{
+      const validated=validateProjectProgressPlan(plan,categories);
+      await onSave(validated);
+    }catch(err){setError(err?.message||'تعذر حفظ خطة الإنجاز');}
+  };
+  return <Modal title="إدارة نسبة إنجاز المشروع" subtitle={client?.name||''} onClose={onClose}>
+    <form className="form-stack project-progress-editor" onSubmit={save}>
+      <ProjectProgressBar summary={summary}/>
+      <p className="supervision-note">حدّد الوزن النسبي لكل بند، وبعد إنجازه اختار «مكتمل». لو البند مش داخل في المشروع اختار «استبعاد»؛ ساعتها هيتشال من حساب النسبة ويتوزع الإجمالي على البنود المتبقية، من غير اعتباره مكتمل. المصروفات والمعاملات المالية مش هتتغير.</p>
+      <div className="progress-items-list">
+        {includedRows.map(id=>{
+          const cat=byId.get(id),entry=plan[id];
+          return <div key={id} className={`progress-item ${entry.status==='excluded'?'is-excluded':entry.status==='completed'?'is-completed':''}`}>
+            <div className="progress-item-header"><strong>{cat.name}</strong>
+              {entry.status==='completed'?<span className="progress-item-state done">مكتمل</span>:entry.status==='excluded'?<span className="progress-item-state muted">مستبعد من الحساب</span>:<span className="progress-item-state">قيد التنفيذ</span>}
+            </div>
+            <div className="progress-item-controls">
+              <label className="progress-weight-field"><span>وزن البند (%)</span>
+                <input type="number" inputMode="decimal" min="0.01" max="100" step="0.01" required
+                  value={entry.weight} disabled={entry.status==='excluded'}
+                  onChange={e=>updateItem(id,{weight:e.target.value})}/>
+              </label>
+              <div className="progress-status-actions" role="group" aria-label={`حالة بند ${cat.name}`}>
+                <button type="button" className={entry.status==='pending'?'selected':''}
+                  aria-pressed={entry.status==='pending'} onClick={()=>updateItem(id,{status:'pending'})}>قيد التنفيذ</button>
+                <button type="button" className={entry.status==='completed'?'selected done':''}
+                  aria-pressed={entry.status==='completed'} onClick={()=>updateItem(id,{status:'completed'})}>مكتمل</button>
+                <button type="button" className={entry.status==='excluded'?'selected excluded':''}
+                  aria-pressed={entry.status==='excluded'} onClick={()=>updateItem(id,{status:'excluded'})}>استبعاد</button>
+              </div>
+            </div>
+          </div>;
+        })}
+      </div>
+      {available.length>0&&<div className="progress-add-item">
+        <Select label="إضافة بند إلى خطة المشروع" value={addCategory} onChange={setAddCategory}
+          items={available.map(cat=>({id:cat.id,label:cat.name}))} blank="اختار بند"/>
+        <Button variant="outline" disabled={!addCategory} onClick={()=>{
+          if(!addCategory)return;
+          updateItem(addCategory,{weight:1,status:'pending'});
+          setAddCategory('');
+        }}><Plus size={16}/> إضافة بند</Button>
+      </div>}
+      <small className="progress-form-hint">الوزن نسبي: البرنامج بيقسم وزن البنود المكتملة على مجموع أوزان البنود غير المستبعدة، حتى لو مجموع الأوزان مش 100%.</small>
+      {error&&<p className="inline-error" role="alert">{error}</p>}
+      <div className="modal-actions"><Button variant="ghost" onClick={onClose} disabled={saving}>إلغاء</Button>
+        <Button type="submit" disabled={saving}>{saving?'جاري الحفظ...':'حفظ خطة الإنجاز'}</Button></div>
+    </form>
+  </Modal>;
+}
 function ClientForm({ client=null, onClose, onSave, saving=false }) {
   const editing = Boolean(client?.id);
   const [name,setName]=useState(client?.name||'');
@@ -240,4 +325,4 @@ function ReportDocument({ rows, clients=[], clientLabel, from, to }) {
   </div>;
 }
 
-export { Logo, Button, IconButton, Field, Select, Modal, MoneyCard, Empty, ChartRows, ExpenseBreakdown, AuthLogin, PinGate, TransactionForm, ClientForm, SupervisionPercentForm, ManageList, ReportDocument };
+export { Logo, Button, IconButton, Field, Select, Modal, MoneyCard, Empty, ChartRows, ExpenseBreakdown, AuthLogin, PinGate, TransactionForm, ClientForm, ProjectProgressBar, ProjectProgressEditor, SupervisionPercentForm, ManageList, ReportDocument };
