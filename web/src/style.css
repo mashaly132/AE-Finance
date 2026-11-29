@@ -223,3 +223,65 @@
 .progress-item.is-excluded .progress-item-budget{opacity:.75}
 .project-progress-editor>.form-field input[type="number"]{max-width:100%;width:100%;min-width:0}
 @media(max-width:520px){.progress-presets-line>.btn{width:100%}.progress-item-budget>strong{width:100%}}
+
+
+/* Secure, read-only customer portal. */
+.portal-login-access{margin-top:17px;padding-top:14px;border-top:1px solid #e4eaf0;display:grid;gap:9px;text-align:center}
+.portal-login-access>span{font-size:12px;color:#687b87}
+.portal-login-access>.btn{width:100%;min-height:47px}
+.portal-login-screen{min-height:100dvh;display:grid;place-items:center;padding:24px 15px;background:linear-gradient(135deg,#edf2f4,#fff7e9)}
+.portal-login-panel{width:100%;max-width:465px;border-radius:24px;padding:clamp(20px,5vw,38px);background:white;box-shadow:0 18px 65px #102c4018;text-align:right;display:grid;justify-items:stretch;gap:12px}
+.portal-login-panel>.brand-frame{justify-self:center}
+.portal-login-panel>h1{font-size:clamp(24px,5vw,32px);color:var(--navy);margin:4px 0}
+.portal-login-panel>p{font-size:13px;line-height:1.8}
+.portal-login-panel>.eyebrow{font-size:10px}
+.portal-login-panel .form-stack{width:100%;margin-top:10px}
+.portal-eye{border:0;background:none;cursor:pointer;padding:10px;color:#647985;display:grid;place-items:center}
+.portal-back-link{border:0;background:none;color:#45667a;display:flex;align-items:center;gap:7px;justify-content:center;font-size:12px;font-weight:700;cursor:pointer;padding:12px}
+.portal-login-hint{display:flex;align-items:center;gap:8px;justify-content:center;color:#5a747b}
+.portal-shell{min-height:100dvh;background:#f3f6f7;color:var(--navy)}
+.portal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px clamp(15px,4vw,44px);background:white;border-bottom:1px solid #e0e6e9;flex-wrap:wrap}
+.portal-header-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.portal-header-brand>div{min-width:0}
+.portal-header-brand small{font-size:10px;color:#778891;display:block}
+.portal-header-brand h1{font-size:16px;margin:3px 0;overflow-wrap:anywhere}
+.portal-header>.btn{font-size:12px}
+.portal-main{width:min(1040px,100% - 32px);margin:0 auto;padding:24px 0 60px;display:grid;gap:16px}
+.portal-intro{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;background:linear-gradient(115deg,#142d3b,#2b4a5a);color:white;padding:19px 23px;border-radius:18px}
+.portal-intro span{font-size:11px;color:#d9c69d}
+.portal-intro h2{font-size:22px;margin:7px 0 0;color:white}
+.portal-actions .btn{white-space:normal}
+.portal-progress .project-progress-bar{max-width:none;margin-top:0}
+.portal-financial-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.portal-financial-cards>div{border:1px solid #e5ecee;background:white;border-radius:14px;padding:16px;min-width:0;display:grid;gap:10px}
+.portal-financial-cards span{font-size:11px;color:#72848d}
+.portal-financial-cards strong{font-size:clamp(15px,3vw,22px);overflow-wrap:anywhere}
+.portal-filter{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;font-size:12px;font-weight:700}
+.portal-filter select{flex:1;min-width:170px;max-width:400px;padding:10px 12px;border:1px solid #dfe7eb;border-radius:9px;background:white;color:var(--navy)}
+.portal-ledger{display:grid}
+.portal-ledger-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 4px;border-bottom:1px solid #edf1f3;min-width:0}
+.portal-ledger-row:last-child{border-bottom:0}
+.portal-ledger-row>div{display:grid;gap:6px;min-width:0}
+.portal-ledger-row strong{font-size:12px;overflow-wrap:anywhere}
+.portal-ledger-row small{font-size:10px;color:#87979f;overflow-wrap:anywhere}
+.portal-ledger-row>b{font-size:12px;white-space:nowrap}
+.portal-footer-note{font-size:11px;color:#6e8089;line-height:1.8;text-align:center}
+.portal-admin-box{display:grid;gap:15px}
+.portal-admin-status{display:flex;align-items:flex-start;gap:12px;color:#416979;padding:14px;background:#f2f7f9;border:1px solid #e0eaf0;border-radius:12px}
+.portal-admin-status>div{display:grid;gap:7px}
+.portal-admin-status strong{font-size:13px;color:var(--navy)}
+.portal-admin-status small{font-size:11px;line-height:1.7}
+.portal-security-notice{font-size:11px;line-height:1.8;color:#8d5a26;background:#fff9ed;padding:12px;border-radius:10px}
+.portal-new-code{padding:14px;background:#f5f9f6;border:1px dashed #77b191;border-radius:11px;display:grid;gap:12px;min-width:0}
+.portal-new-code>span{font-size:11px;color:#486f5b}
+.portal-new-code code{font-size:clamp(11px,3vw,15px);word-break:break-all;direction:ltr;user-select:all;display:block;background:white;padding:11px;border-radius:7px;text-align:center}
+.portal-client-link{display:grid;gap:6px;word-break:break-all;font-size:11px;color:#687f89}
+.portal-client-link a{color:#2a647f}
+.portal-pdf-progress{margin:17px 0;break-inside:avoid}
+.portal-pdf-progress h3{font-size:13px;margin:0 0 10px}
+.portal-pdf-track{width:100%;height:10px;border-radius:30px;background:#e6e8eb;overflow:hidden;direction:ltr}
+.portal-pdf-track>div{height:100%;background:#327e68;border-radius:30px}
+.portal-pdf-progress table{margin-top:12px}
+@media(min-width:740px){.portal-financial-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:450px){.portal-header>.btn{width:100%}.portal-main{width:calc(100% - 22px)}.portal-financial-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.portal-logout,.portal-new-code{transition:none}}
