@@ -212,3 +212,14 @@
 @media(prefers-reduced-motion:reduce){
  .project-progress-fill,.progress-item,.progress-manage-btn,.progress-status-actions>button{transition:none}
 }
+
+
+/* Researched estimate controls: planning-only category shares and values. */
+.progress-presets-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:11px 13px;background:#f3f6f7;border-radius:12px;border:1px solid #e3e9ee}
+.progress-presets-line>span{color:#617680;font-size:11px;line-height:1.7;flex:1 1 200px}
+.progress-presets-line>.btn{font-size:11px;white-space:normal;padding:9px 13px;min-height:37px;max-width:100%}
+.progress-item-budget{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:5px 9px;color:#627784;font-size:11px;min-width:0}
+.progress-item-budget>strong{color:#24684f;font-size:12px;font-weight:800;max-width:100%;text-align:right;overflow-wrap:anywhere}
+.progress-item.is-excluded .progress-item-budget{opacity:.75}
+.project-progress-editor>.form-field input[type="number"]{max-width:100%;width:100%;min-width:0}
+@media(max-width:520px){.progress-presets-line>.btn{width:100%}.progress-item-budget>strong{width:100%}}
