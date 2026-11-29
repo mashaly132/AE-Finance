@@ -17,6 +17,7 @@ import { exportExcel, exportPdf, groupExpenses, groupDeposits, reportMetrics } f
 import { AccountSettings } from './account-settings';
 import { OFFICE_LOGO_BUCKET, OFFICE_LOGO_PATH, announceOfficeLogoChange } from './brand';
 import { projectProgressPlan, projectProgressSummary } from './progress';
+import { ClientPortal, ClientPortalAccess } from './client-portal';
 import './style.css';
 
 const methods = { cash:'نقدي', instapay:'InstaPay', vodafone_cash:'Vodafone Cash' };
@@ -29,6 +30,12 @@ const tabs = [
 
 import { Logo, Button, IconButton, Field, Select, Modal, MoneyCard, Empty, ChartRows, ExpenseBreakdown, AuthLogin, PinGate, TransactionForm, ClientForm, ProjectProgressBar, ProjectProgressEditor, SupervisionPercentForm, ManageList, ReportDocument } from './components';
 function App() {
+  const [portalMode,setPortalMode]=useState(()=>window.location.hash==='#/client');
+  useEffect(()=>{
+    const onHash=()=>setPortalMode(window.location.hash==='#/client');
+    window.addEventListener('hashchange',onHash);
+    return()=>window.removeEventListener('hashchange',onHash);
+  },[]);
   const [session,setSession]=useState(undefined),[approved,setApproved]=useState(undefined);
   const [engineer,setEngineer]=useState(null),[engineers,setEngineers]=useState([]),[pinStatuses,setPinStatuses]=useState([]);
   const [clients,setClients]=useState([]),[transactions,setTransactions]=useState([]),[categories,setCategories]=useState([]);
@@ -227,9 +234,10 @@ function App() {
     <div className="tx-content"><strong>{t.description||'إيداع'}</strong><small>{dateAr(t.transaction_date)} • {t.clientName} {t.categoryName?`• ${t.categoryName}`:''}</small><span className={`tx-type ${t.transaction_type}`}>{t.transaction_type==='deposit'?'إيداع':t.transaction_type==='supervision'?'نسبة إشراف':'مصروف'}{!t.synced?' · لم تتم المزامنة':''}</span></div>
     <div className="tx-end"><strong className={t.transaction_type==='deposit'?'positive':'negative'} dir="ltr">{t.transaction_type==='deposit'?'+':'-'}{formatMoney(t.cents)}</strong><div className="tx-actions">{!t.supervision_source_deposit_id&&<><IconButton title="تعديل" onClick={()=>{setSelectedClient(clients.find(c=>c.id===t.client_id));setModal({type:'tx',txType:t.transaction_type,item:t});}}><Pencil size={17}/></IconButton><IconButton title="حذف" danger onClick={()=>deleteTx(t)}><Trash2 size={17}/></IconButton></>}</div></div>
   </article>):<Empty message="مفيش معاملات في الجزء ده" Icon={Receipt}/>}</div>;
+  if(portalMode)return <ClientPortal onBack={()=>{window.location.hash='';setPortalMode(false);}}/>;
   if(!configured)return <div className="config-error"><AlertCircle size={30}/><h2>بيانات اتصال Supabase ناقصة</h2><p>راجع إعدادات Vercel الخاصة بالمشروع.</p></div>;
   if(session===undefined)return <div className="splash"><Logo size="small"/><RefreshCw className="spin" size={23}/></div>;
-  if(!session)return <AuthLogin onLogin={onLogin} busy={busy}/>;
+  if(!session)return <AuthLogin onLogin={onLogin} onClientLogin={()=>{window.location.hash='/client';setPortalMode(true);}} busy={busy}/>;
   if(approved===undefined)return <div className="splash"><Logo size="small"/><p>بنتأكد من صلاحية المكتب...</p><RefreshCw className="spin" size={21}/></div>;
   if(!approved)return <div className="denied"><ShieldCheck size={30}/><h2>الحساب غير معتمد</h2><p>{error||'حسابك مش موجود ضمن أعضاء المكتب المسموح لهم.'}</p><Button onClick={()=>supabase.auth.signOut()}>تسجيل خروج</Button></div>;
   if(!engineer)return <PinGate engineers={engineers} statuses={pinStatuses} onVerify={onPinVerify} onSetup={onPinSetup} onLogout={()=>supabase.auth.signOut()} busy={pinBusy}/>;
@@ -245,6 +253,7 @@ function App() {
         <ProjectProgressBar summary={activeProjectSummary} onManage={()=>setModal({type:'projectProgress'})}/>
       </div><div className="client-header-actions">
           <Button variant="outline" className="client-edit-top" onClick={()=>setModal({type:'editClient'})}><Pencil size={16}/> تعديل بيانات العميل</Button>
+          <Button variant="outline" className="client-edit-top" onClick={()=>setModal({type:'clientPortalAccess'})}><KeyRound size={16}/> كود دخول العميل</Button>
           <Button className="client-add-top" onClick={()=>setModal({type:'chooseTx'})}><Plus size={18}/> معاملة جديدة</Button>
         </div></div>
         <div className="metrics-grid"><MoneyCard label="الإيداعات" cents={clientMetrics.dep} kind="green" Icon={ArrowDownLeft}/><MoneyCard label="المصروفات" cents={clientMetrics.exp} kind="red" Icon={ArrowUpRight}/><MoneyCard label="نسبة الإشراف المحصلة" cents={activeClient.supPaid} Icon={Wallet}/><MoneyCard label="الرصيد بعد الإشراف" cents={activeClient.balance} Icon={Wallet}/></div>
@@ -296,6 +305,7 @@ function App() {
     
     {modal?.type==='projectProgress'&&activeClient&&<ProjectProgressEditor key={activeClient.id} client={activeClient}
       categories={categories} onClose={()=>setModal(null)} onSave={saveProjectProgress} saving={busy}/>}
+    {modal?.type==='clientPortalAccess'&&activeClient&&<ClientPortalAccess key={activeClient.id} client={activeClient} engineerId={engineer.id} onClose={()=>setModal(null)}/>}
     {modal?.type==='supervisionRate'&&activeClient&&<SupervisionPercentForm client={activeClient} onClose={()=>setModal(null)} onSave={saveSupervisionPercent} saving={busy}/>}
     {modal?.type==='chooseTx'&&<Modal title="اختار نوع المعاملة" onClose={()=>setModal(null)}><div className="tx-choices"><button onClick={()=>setModal({type:'tx',txType:'expense'})}><ArrowUpRight size={26}/> صرف</button><button onClick={()=>setModal({type:'tx',txType:'deposit'})}><ArrowDownLeft size={26}/> إيداع</button><button onClick={()=>setModal({type:'tx',txType:'supervision'})}><Wallet size={26}/> نسبة إشراف</button></div></Modal>}
     {modal?.type==='tx'&&<TransactionForm key={modal.item?.id||modal.txType} client={selectedClient||clients.find(c=>c.id===modal.item?.client_id)} type={modal.txType} item={modal.item} categories={activeCategories} engineers={activeEngineers} onClose={()=>setModal(null)} onSave={saveTx} saving={busy}/>}
