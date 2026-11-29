@@ -154,16 +154,45 @@ function TransactionForm({ client, type, item, categories, engineers, onClose, o
     <div className="modal-actions"><Button variant="ghost" onClick={onClose}>إلغاء</Button><Button type="submit" disabled={saving}>{saving?'جاري الحفظ...':editing?'حفظ التعديل':'حفظ المعاملة'}</Button></div>
   </form></Modal>;
 }
-function ClientForm({ onClose, onSave }) {
-  const [name,setName]=useState(''),[project,setProject]=useState(''),[phone,setPhone]=useState(''),[supervisionPercent,setSupervisionPercent]=useState('0');
-  return <Modal title="إضافة عميل جديد" onClose={onClose}><form className="form-stack" onSubmit={e=>{e.preventDefault();onSave({name,project,phone,supervisionPercent});}}>
-    <Field label="اسم العميل *" value={name} onChange={setName} required/>
-    <Field label="اسم المشروع" value={project} onChange={setProject}/>
-    <Field label="رقم الهاتف" value={phone} onChange={setPhone} inputMode="tel"/>
-    <Field label="نسبة الإشراف للعميل (%)" type="number" value={supervisionPercent} onChange={setSupervisionPercent} inputMode="decimal" placeholder="10"/>
-    <p className="supervision-note">النسبة دي بتحسب مستحق الإشراف على المصروفات (الخامات والمصنعية) فقط، بدون أي تحصيل تلقائي. سجّل التحصيل بنفسك لاحقًا. اكتب 0 لو العميل بدون إشراف.</p>
-    <div className="modal-actions"><Button variant="ghost" onClick={onClose}>إلغاء</Button><Button type="submit">إضافة عميل</Button></div>
-  </form></Modal>;
+function ClientForm({ client=null, onClose, onSave, saving=false }) {
+  const editing = Boolean(client?.id);
+  const [name,setName]=useState(client?.name||'');
+  const [project,setProject]=useState(client?.project_name||'');
+  const [phone,setPhone]=useState(client?.phone||'');
+  const [address,setAddress]=useState(client?.address||'');
+  const [notes,setNotes]=useState(client?.notes||'');
+  const [supervisionPercent,setSupervisionPercent]=useState(String(client?.supervision_percent??0));
+  const [validation,setValidation]=useState('');
+  const handleSubmit=async e=>{
+    e.preventDefault();
+    setValidation('');
+    if(!name.trim()){setValidation('اسم العميل مطلوب');return;}
+    const percentage=Number(supervisionPercent);
+    if(!Number.isFinite(percentage)||percentage<0||percentage>100||
+       Math.abs(percentage*100-Math.round(percentage*100))>0.000001){
+      setValidation('نسبة الإشراف لازم تكون من 0 إلى 100 وبحد أقصى رقمين بعد العلامة');
+      return;
+    }
+    try{await onSave({name,project,phone,address,notes,supervisionPercent});}
+    catch(err){setValidation(err?.message||'تعذر حفظ بيانات العميل');}
+  };
+  return <Modal title={editing?'تعديل بيانات العميل':'إضافة عميل جديد'} subtitle={editing?client.name:''} onClose={onClose}>
+    <form className="form-stack" onSubmit={handleSubmit}>
+      <Field label="اسم العميل *" value={name} onChange={setName} required maxLength={180}/>
+      <Field label="اسم المشروع" value={project} onChange={setProject}/>
+      <Field label="رقم الهاتف" value={phone} onChange={setPhone} inputMode="tel"/>
+      <Field label="العنوان" value={address} onChange={setAddress}/>
+      <Field label="ملاحظات العميل" value={notes} onChange={setNotes}/>
+      <Field label="نسبة الإشراف للعميل (%)" type="number" value={supervisionPercent}
+        onChange={setSupervisionPercent} inputMode="decimal" placeholder="10"/>
+      <p className="supervision-note">نسبة الإشراف بتحسب المستحق على المصروفات فقط. التحصيل يدوي، وتعديل بيانات العميل مش هيغيّر أي معاملة مالية أو مبلغ اتحصّل بالفعل.</p>
+      {validation&&<p className="inline-error" role="alert">{validation}</p>}
+      <div className="modal-actions">
+        <Button variant="ghost" onClick={onClose} disabled={saving}>إلغاء</Button>
+        <Button type="submit" disabled={saving}>{saving?'جاري الحفظ...':editing?'حفظ التعديلات':'إضافة عميل'}</Button>
+      </div>
+    </form>
+  </Modal>;
 }
 function SupervisionPercentForm({client,onClose,onSave,saving}) {
   const [value,setValue]=useState(String(client?.supervision_percent??0));
