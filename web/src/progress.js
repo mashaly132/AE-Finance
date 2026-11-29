@@ -8,6 +8,60 @@ export const PROJECT_PROGRESS_STATES = ['pending','completed','excluded'];
 // The name fallback protects offline clients with an older category cache.
 export const isProgressCategoryEligible = category =>
   Boolean(category && category.counts_toward_progress !== false && category.name !== 'نضافة');
+// Representative cost allocation for a mid-range Egyptian residential fit-out
+// that MAY include furniture, air conditioning, and decorative cladding.
+// Sources (2026): https://tashteeby.com/eg/boq-calculator
+// https://egypiana.com/tools/finishing-cost
+// https://myhomeegypt.net/cost/
+// These are normalized planning defaults, NOT a quotation or market price.
+// The 17 listed categories sum to 100%. User-edited plans are never overwritten.
+export const RESEARCHED_PROGRESS_WEIGHTS = Object.freeze({
+  'التكسير والتعديلات المعمارية': 3,
+  'المحارة': 4,
+  'تأسيس سباكة': 6,
+  'تأسيس كهرباء': 7,
+  'العزل': 2,
+  'الأرضيات والسيراميك': 14,
+  'الجبسون بورد': 6,
+  'النقاشة': 8,
+  'النجارة': 7,
+  'الألوميتال': 5,
+  'الزجاج': 2,
+  'الرخام': 3,
+  'الأثاث': 5,
+  'التكييف': 6,
+  'تشطيب سباكة': 11,
+  'تشطيب كهرباء': 6,
+  'تجاليد وديكورات': 5
+});
+
+export function validateEstimatedProjectBudget(value) {
+  if (value == null || String(value).trim()==='') return null;
+  const number = Number(String(value).replaceAll(',','').trim());
+  if (!Number.isFinite(number) || number < 0 || number > 100000000000 ||
+      Math.abs(number*100-Math.round(number*100))>0.000001)
+    throw new Error('ميزانية المشروع لازم تكون مبلغ موجب أو صفر وبحد أقصى منزلتين عشريتين');
+  return Math.round(number * 100) / 100;
+}
+
+/** Allocation in integer piasters, normalized over included categories only. */
+export function projectEstimatedAmounts(plan = {}, budget = null) {
+  if (budget == null || budget === '') return null;
+  const amount = validateEstimatedProjectBudget(budget);
+  const sum = projectProgressSummary(plan);
+  const totalUnits = Math.round(amount * 100);
+  const entries = Object.entries(plan).filter(([,r])=>r.status!=='excluded' && Number(r.weight)>0);
+  const allocations={};
+  let allocated=0;
+  entries.forEach(([id,row],index)=>{
+    const units=index===entries.length-1 ? totalUnits-allocated :
+      Math.round(totalUnits * Math.round(Number(row.weight)*100)/(sum.totalWeight*100));
+    allocations[id]=units;
+    allocated+=units;
+  });
+  return allocations;
+}
+
 
 export function projectProgressPlan(categories = [], saved = {}) {
   const allowed = new Set(categories.filter(isProgressCategoryEligible).map(c => c.id));
@@ -23,12 +77,13 @@ export function projectProgressPlan(categories = [], saved = {}) {
   ]));
   const active = categories.filter(c => c.active && isProgressCategoryEligible(c)).sort((a,b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, 'ar'));
   if (!active.length) return {};
-  const usual = Math.floor(10000 / active.length);
+  const raw = active.map(cat => Number(RESEARCHED_PROGRESS_WEIGHTS[cat.name] || 3));
+  const total = raw.reduce((sum,value)=>sum+value,0);
   let assigned = 0;
   return Object.fromEntries(active.map((cat, i) => {
-    const units = i === active.length - 1 ? 10000 - assigned : usual;
+    const units = i === active.length - 1 ? 10000-assigned : Math.round(raw[i]/total*10000);
     assigned += units;
-    return [cat.id, { weight: units / 100, status:'pending' }];
+    return [cat.id, {weight:units/100, status:'pending'}];
   }));
 }
 
