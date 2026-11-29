@@ -285,3 +285,18 @@
 @media(min-width:740px){.portal-financial-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:450px){.portal-header>.btn{width:100%}.portal-main{width:calc(100% - 22px)}.portal-financial-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.portal-logout,.portal-new-code{transition:none}}
+
+
+/* Office view: keep codes legible and copyable after refresh. */
+.portal-legacy-warning{display:grid;gap:11px;min-width:0;border:1px solid #efdbc2;border-radius:12px;padding:14px;background:#fffcf6}
+.portal-legacy-warning>strong{font-size:13px;color:#825322}
+.portal-legacy-warning>p{font-size:11px;color:#896b48;line-height:1.8}
+.portal-legacy-form{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0}
+.portal-legacy-form input{width:100%;min-width:0;background:white;border:1px solid #d8dfdf;border-radius:10px;padding:12px;direction:ltr;text-align:left}
+.portal-legacy-form .btn{width:100%;white-space:normal}
+.portal-bulk-created{display:grid;gap:10px;min-width:0}
+.portal-code-row{display:grid;gap:6px;padding:12px;border:1px solid #e1e9eb;border-radius:11px;min-width:0;background:#fafcfd}
+.portal-code-row>span{font-size:12px;font-weight:800;color:#223d4f;overflow-wrap:anywhere}
+.portal-code-row code{display:block;width:100%;padding:9px;background:white;border-radius:7px;border:1px solid #edf0f1;font-size:12px;text-align:center;direction:ltr;word-break:break-all;user-select:all}
+.portal-code-row small{font-size:11px;color:#97733c;line-height:1.6}
+@media(min-width:640px){.portal-legacy-form{grid-template-columns:minmax(0,1fr) auto;align-items:center}.portal-legacy-form .btn{width:auto}}
