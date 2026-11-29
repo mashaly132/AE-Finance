@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import {
   all, dateAr, formatMoney, hydrateTransactions, isoToday, makeClient, makeTransaction,
-  parseCents, pendingCount, removeTransaction, updateTransaction, updateClientSupervision, officeEmail,
+  parseCents, pendingCount, removeTransaction, updateTransaction, updateClientSupervision, updateClientDetails, officeEmail,
   officeUsername, supabase, sync, wipe, configured, setActiveUser,
   getPinStatuses, setEngineerPin, verifyEngineerPin
 } from './data';
@@ -144,6 +144,25 @@ function App() {
     if(clients.some(c=>c.active&&c.name.toLowerCase()===d.name.trim().toLowerCase())&&!window.confirm('فيه عميل بنفس الاسم. تضيفه؟'))return;
     await makeClient(d,engineer.id);setModal(null);await refresh();doSync();
   }catch(e){alert(e.message);}}
+  async function saveEditedClient(details){
+    if(!activeClient)throw new Error('العميل غير موجود');
+    const submittedName=String(details.name||'').trim();
+    if(!submittedName)throw new Error('اسم العميل مطلوب');
+    if(clients.some(c=>c.id!==activeClient.id&&c.active&&c.name.trim().toLowerCase()===submittedName.toLowerCase())){
+      if(!window.confirm('فيه عميل آخر بنفس الاسم. تحب تحفظ الاسم المكرر؟'))return;
+    }
+    setBusy(true);
+    try{
+      await updateClientDetails(activeClient.id,details,engineer.id);
+      setModal(null);
+      await refresh();
+      if(navigator.onLine)await doSync();
+      else notify('بيانات العميل اتحفظت على الجهاز، وهتتم مزامنتها عند الاتصال بالإنترنت.');
+    }catch(err){
+      alert('تعذر تعديل العميل: '+(err?.message||'حاول مرة تانية'));
+      throw err;
+    }finally{setBusy(false);}
+  }
   async function saveTx(data,id){const cents=parseCents(data.amount);if(!cents||data.type==='expense'&&(!data.categoryId||!data.kind||!data.description.trim())||data.type==='deposit'&&(!data.method||!data.recipientId)){alert('راجع الحقول المطلوبة والمبلغ');return;}
     setBusy(true);try{
       if(id)await updateTransaction(id,{...data,cents},engineer.id);
@@ -206,7 +225,10 @@ function App() {
     <div className="workarea"><header className="app-header"><div className="header-main"><IconButton title="القائمة" onClick={()=>setSidebarOpen(o=>!o)}><Menu size={21}/></IconButton><Logo size="header"/><div><small>AE FINANCE / WORKSPACE</small><h1>{selectedClient?'تفاصيل العميل':titles[tab]}</h1></div></div><div className="header-actions"><span className={`network-pill ${online?'online':'offline'}`} title={online?'متصل بالإنترنت':'لا يوجد اتصال'}>{online?<Cloud size={15}/>:<CloudOff size={15}/>}<span>{online?'متصل':'أوفلاين'}</span></span><IconButton title="مزامنة البيانات" onClick={doSync} disabled={busy}><RefreshCw className={busy?'spin':''} size={19}/></IconButton><span className="header-avatar" title={engineer.display_name}><UserRound size={18}/></span></div></header>
     {error&&<div className="app-alert"><AlertCircle size={17}/><span>{error}</span><IconButton title="إغلاق التنبيه" onClick={()=>setError('')}><X size={16}/></IconButton></div>}
     <main className="main-content">
-      {selectedClient&&activeClient?<><div className="section-heading"><button className="backlink" onClick={()=>setSelectedClient(null)}><ArrowRight size={17}/> العملاء</button><div><h2>{activeClient.name}</h2><p>{activeClient.project_name||'حساب العميل'}</p></div><Button className="client-add-top" onClick={()=>setModal({type:'chooseTx'})}><Plus size={18}/> معاملة جديدة</Button></div>
+      {selectedClient&&activeClient?<><div className="section-heading"><button className="backlink" onClick={()=>setSelectedClient(null)}><ArrowRight size={17}/> العملاء</button><div><h2>{activeClient.name}</h2><p>{activeClient.project_name||'حساب العميل'}</p></div><div className="client-header-actions">
+          <Button variant="outline" className="client-edit-top" onClick={()=>setModal({type:'editClient'})}><Pencil size={16}/> تعديل بيانات العميل</Button>
+          <Button className="client-add-top" onClick={()=>setModal({type:'chooseTx'})}><Plus size={18}/> معاملة جديدة</Button>
+        </div></div>
         <div className="metrics-grid"><MoneyCard label="الإيداعات" cents={clientMetrics.dep} kind="green" Icon={ArrowDownLeft}/><MoneyCard label="المصروفات" cents={clientMetrics.exp} kind="red" Icon={ArrowUpRight}/><MoneyCard label="نسبة الإشراف المحصلة" cents={activeClient.supPaid} Icon={Wallet}/><MoneyCard label="الرصيد بعد الإشراف" cents={activeClient.balance} Icon={Wallet}/></div>
         <section className="panel supervision-panel" aria-label="ملخص نسبة الإشراف">
           <div className="panel-head"><div><h3>نسبة الإشراف — {Number(activeClient.supervision_percent||0).toLocaleString('en-US')}%</h3><small>بتتحسب على إجمالي مصروفات العميل</small></div><Button variant="outline" onClick={()=>setModal({type:'supervisionRate'})}><Pencil size={16}/> تعديل النسبة</Button></div>
@@ -252,6 +274,8 @@ function App() {
         </div></>}
     </main><nav className="bottom-nav" aria-label="تنقل الموبايل">{tabs.map(({label,Icon},i)=><button type="button" key={label} className={tab===i?'selected':''} onClick={()=>{setTab(i);setSelectedClient(null);}}><Icon size={21}/><span>{label}</span></button>)}</nav></div>
     {modal?.type==='client'&&<ClientForm onClose={()=>setModal(null)} onSave={saveClient}/>}
+    {modal?.type==='editClient'&&activeClient&&<ClientForm key={activeClient.id} client={activeClient} onClose={()=>setModal(null)} onSave={saveEditedClient} saving={busy}/>}
+    
     {modal?.type==='supervisionRate'&&activeClient&&<SupervisionPercentForm client={activeClient} onClose={()=>setModal(null)} onSave={saveSupervisionPercent} saving={busy}/>}
     {modal?.type==='chooseTx'&&<Modal title="اختار نوع المعاملة" onClose={()=>setModal(null)}><div className="tx-choices"><button onClick={()=>setModal({type:'tx',txType:'expense'})}><ArrowUpRight size={26}/> صرف</button><button onClick={()=>setModal({type:'tx',txType:'deposit'})}><ArrowDownLeft size={26}/> إيداع</button><button onClick={()=>setModal({type:'tx',txType:'supervision'})}><Wallet size={26}/> نسبة إشراف</button></div></Modal>}
     {modal?.type==='tx'&&<TransactionForm key={modal.item?.id||modal.txType} client={selectedClient||clients.find(c=>c.id===modal.item?.client_id)} type={modal.txType} item={modal.item} categories={activeCategories} engineers={activeEngineers} onClose={()=>setModal(null)} onSave={saveTx} saving={busy}/>}
