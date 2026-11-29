@@ -17,7 +17,7 @@ import { exportExcel, exportPdf, groupExpenses, groupDeposits, reportMetrics } f
 import { AccountSettings } from './account-settings';
 import { OFFICE_LOGO_BUCKET, OFFICE_LOGO_PATH, announceOfficeLogoChange } from './brand';
 import { projectProgressPlan, projectProgressSummary } from './progress';
-import { ClientPortal, ClientPortalAccess } from './client-portal';
+import { ClientPortal, ClientPortalAccess, BulkClientPortalCodes } from './client-portal';
 import './style.css';
 
 const methods = { cash:'نقدي', instapay:'InstaPay', vodafone_cash:'Vodafone Cash' };
@@ -279,7 +279,9 @@ function App() {
         <div className="quick-stats"><div><Users size={21}/><span><b>{customerBalances.length}</b><small>عميل نشط</small></span></div><div><Receipt size={21}/><span><b>{rows.length}</b><small>معاملة</small></span></div><div><Cloud size={21}/><span><b>{pending}</b><small>بانتظار المزامنة</small></span></div></div>
         <div className="dashboard-grid"><section className="panel"><div className="panel-head"><h3>أحدث المعاملات</h3><button className="link-button" onClick={()=>setTab(2)}>عرض الخزينة <ChevronLeft size={15}/></button></div>{txnList(latestRows)}</section>
           <section className="panel"><div className="panel-head"><h3>أكبر بنود المصروفات</h3><button className="link-button" onClick={()=>{setTab(3);setReportView('expenses');}}>التقرير <ChevronLeft size={15}/></button></div><ChartRows rows={groupExpenses(rows).slice(0,6)}/></section></div>
-      </>:tab===1?<><div className="section-heading"><div><h2>العملاء</h2><p>تابع أرصدة ومشروعات العملاء</p></div><Button className="desktop-inline" onClick={()=>setModal({type:'client'})}><Plus size={17}/> إضافة عميل</Button></div>
+      </>:tab===1?<><div className="section-heading"><div><h2>العملاء</h2><p>تابع أرصدة ومشروعات العملاء</p></div>
+    <div className="client-header-actions"><Button variant="outline" onClick={()=>setModal({type:'bulkClientCodes'})}><KeyRound size={17}/> أكواد العملاء</Button>
+    <Button className="desktop-inline" onClick={()=>setModal({type:'client'})}><Plus size={17}/> إضافة عميل</Button></div></div>
         <div className="search-box"><Search size={20}/><input aria-label="بحث في العملاء" value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث باسم العميل أو المشروع..."/></div>
         <div className="customer-grid">{customerBalances.filter(c=>c.name.toLowerCase().includes(query.toLowerCase())||(c.project_name||'').toLowerCase().includes(query.toLowerCase())).map(c=><button className="customer-card" key={c.id} onClick={()=>setSelectedClient(c)}><span className="customer-avatar"><UserRound size={22}/></span><div className="customer-body"><strong>{c.name}</strong><small>{c.project_name||'بدون مشروع'}</small></div><span className={`customer-balance ${c.balance<0?'negative':'positive'}`} dir="ltr">{formatMoney(c.balance)}</span><ChevronLeft size={17}/></button>)}</div>{customerBalances.length===0&&<Empty message="أضف أول عميل عشان تبدأ" Icon={Users}/>}<Button className="mobile-add" onClick={()=>setModal({type:'client'})}><Plus size={17}/> إضافة عميل</Button>
       </>:tab===2?<><div className="section-heading"><div><h2>الخزينة</h2><p>متابعة حركة النقد والإيداعات</p></div><span className="subdued-pill"><Receipt size={16}/>{rows.length} معاملة</span></div>
@@ -306,6 +308,7 @@ function App() {
     {modal?.type==='projectProgress'&&activeClient&&<ProjectProgressEditor key={activeClient.id} client={activeClient}
       categories={categories} onClose={()=>setModal(null)} onSave={saveProjectProgress} saving={busy}/>}
     {modal?.type==='clientPortalAccess'&&activeClient&&<ClientPortalAccess key={activeClient.id} client={activeClient} engineerId={engineer.id} onClose={()=>setModal(null)}/>}
+    {modal?.type==='bulkClientCodes'&&<BulkClientPortalCodes clients={clients} engineerId={engineer.id} onClose={()=>setModal(null)}/>} 
     {modal?.type==='supervisionRate'&&activeClient&&<SupervisionPercentForm client={activeClient} onClose={()=>setModal(null)} onSave={saveSupervisionPercent} saving={busy}/>}
     {modal?.type==='chooseTx'&&<Modal title="اختار نوع المعاملة" onClose={()=>setModal(null)}><div className="tx-choices"><button onClick={()=>setModal({type:'tx',txType:'expense'})}><ArrowUpRight size={26}/> صرف</button><button onClick={()=>setModal({type:'tx',txType:'deposit'})}><ArrowDownLeft size={26}/> إيداع</button><button onClick={()=>setModal({type:'tx',txType:'supervision'})}><Wallet size={26}/> نسبة إشراف</button></div></Modal>}
     {modal?.type==='tx'&&<TransactionForm key={modal.item?.id||modal.txType} client={selectedClient||clients.find(c=>c.id===modal.item?.client_id)} type={modal.txType} item={modal.item} categories={activeCategories} engineers={activeEngineers} onClose={()=>setModal(null)} onSave={saveTx} saving={busy}/>}
