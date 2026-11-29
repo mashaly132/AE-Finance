@@ -166,11 +166,11 @@ function App() {
       throw err;
     }finally{setBusy(false);}
   }
-  async function saveProjectProgress(items){
+  async function saveProjectProgress({items,budget}){
     if(!activeClient)throw new Error('اختار عميل الأول');
     setBusy(true);
     try{
-      await updateClientProgress(activeClient.id,items,categories,engineer.id);
+      await updateClientProgress(activeClient.id,items,budget,categories,engineer.id);
       setModal(null);
       await refresh();
       if(navigator.onLine)await doSync();
