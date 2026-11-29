@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projectProgressPlan, projectProgressSummary, validateProjectProgressPlan, isProgressCategoryEligible } from './progress.js';
+import { projectProgressPlan, projectProgressSummary, validateProjectProgressPlan, isProgressCategoryEligible, projectEstimatedAmounts, RESEARCHED_PROGRESS_WEIGHTS, validateEstimatedProjectBudget } from './progress.js';
 
 const categories = [
   {id:'plumbing',name:'تأسيس سباكة',sort_order:1,active:true},
@@ -84,4 +84,44 @@ test('any other category marked accounting-only never affects completion',()=>{
   const supplies={id:'supplies',name:'مصاريف إدارية',active:true,counts_toward_progress:false};
   const plan=projectProgressPlan([...categories,supplies],{});
   assert.equal(plan.supplies,undefined);
+});
+
+test('researched category weights are distinct, non-uniform and sum to 100',()=>{
+  const values=Object.values(RESEARCHED_PROGRESS_WEIGHTS);
+  assert.equal(values.length,17);
+  assert.equal(values.reduce((x,n)=>x+n,0),100);
+  assert.ok(new Set(values).size>5);
+});
+test('a project with all researched trades has exact 100% allocation',()=>{
+  const cats=Object.keys(RESEARCHED_PROGRESS_WEIGHTS).map((name,i)=>({id:'cat'+i,name,sort_order:i,active:true}));
+  const plan=projectProgressPlan(cats,{});
+  assert.equal(projectProgressSummary(plan).totalWeight,100);
+  assert.equal(plan.cat0.weight,RESEARCHED_PROGRESS_WEIGHTS['التكسير والتعديلات المعمارية']);
+  assert.equal(plan.cat5.weight,RESEARCHED_PROGRESS_WEIGHTS['الأرضيات والسيراميك']);
+  assert.notEqual(plan.cat5.weight,plan.cat0.weight);
+});
+test('project budget is apportioned to each included category in cents',()=>{
+  const plan={a:{weight:45,status:'completed'},b:{weight:35,status:'pending'},c:{weight:20,status:'pending'}};
+  const p=projectEstimatedAmounts(plan,1000000);
+  assert.deepEqual(p,{a:45000000,b:35000000,c:20000000});
+  assert.equal(Object.values(p).reduce((x,n)=>x+n,0),100000000);
+});
+test('excluding a category keeps full budget distributed only across remaining categories',()=>{
+  const plan={a:{weight:40,status:'completed'},b:{weight:40,status:'pending'},c:{weight:20,status:'excluded'}};
+  const p=projectEstimatedAmounts(plan,1000000);
+  assert.deepEqual(p,{a:50000000,b:50000000});
+  assert.equal(projectProgressSummary(plan).percent,50);
+});
+test('budget not provided produces no monetary estimates and zero remains valid',()=>{
+  const p={a:{weight:100,status:'pending'}};
+  assert.equal(projectEstimatedAmounts(p,null),null);
+  assert.deepEqual(projectEstimatedAmounts(p,0),{a:0});
+  assert.throws(()=>validateEstimatedProjectBudget(-1));
+  assert.throws(()=>validateEstimatedProjectBudget('oops'));
+  assert.throws(()=>validateEstimatedProjectBudget(12.345));
+});
+test('custom manually saved weights always override researched defaults',()=>{
+  const cats=Object.keys(RESEARCHED_PROGRESS_WEIGHTS).slice(0,3).map((name,i)=>({id:'cat'+i,name,active:true,sort_order:i}));
+  const own={cat0:{weight:70,status:'completed'},cat1:{weight:30,status:'pending'}};
+  assert.deepEqual(projectProgressPlan(cats,own),own);
 });
