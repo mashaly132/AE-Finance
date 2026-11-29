@@ -9,13 +9,14 @@ import {
 } from 'lucide-react';
 import {
   all, dateAr, formatMoney, hydrateTransactions, isoToday, makeClient, makeTransaction,
-  parseCents, pendingCount, removeTransaction, updateTransaction, updateClientSupervision, updateClientDetails, officeEmail,
+  parseCents, pendingCount, removeTransaction, updateTransaction, updateClientSupervision, updateClientDetails, updateClientProgress, officeEmail,
   officeUsername, supabase, sync, wipe, configured, setActiveUser,
   getPinStatuses, setEngineerPin, verifyEngineerPin
 } from './data';
 import { exportExcel, exportPdf, groupExpenses, groupDeposits, reportMetrics } from './export';
 import { AccountSettings } from './account-settings';
 import { OFFICE_LOGO_BUCKET, OFFICE_LOGO_PATH, announceOfficeLogoChange } from './brand';
+import { projectProgressPlan, projectProgressSummary } from './progress';
 import './style.css';
 
 const methods = { cash:'نقدي', instapay:'InstaPay', vodafone_cash:'Vodafone Cash' };
@@ -26,7 +27,7 @@ const tabs = [
   { label:'الإعدادات', Icon:Settings }
 ];
 
-import { Logo, Button, IconButton, Field, Select, Modal, MoneyCard, Empty, ChartRows, ExpenseBreakdown, AuthLogin, PinGate, TransactionForm, ClientForm, SupervisionPercentForm, ManageList, ReportDocument } from './components';
+import { Logo, Button, IconButton, Field, Select, Modal, MoneyCard, Empty, ChartRows, ExpenseBreakdown, AuthLogin, PinGate, TransactionForm, ClientForm, ProjectProgressBar, ProjectProgressEditor, SupervisionPercentForm, ManageList, ReportDocument } from './components';
 function App() {
   const [session,setSession]=useState(undefined),[approved,setApproved]=useState(undefined);
   const [engineer,setEngineer]=useState(null),[engineers,setEngineers]=useState([]),[pinStatuses,setPinStatuses]=useState([]);
@@ -95,6 +96,8 @@ function App() {
   const activeCategories=categories.filter(c=>c.active),activeEngineers=engineers.filter(e=>e.active);
   const latestRows=rows.slice(0,6);
   const activeClient=selectedClient&&customerBalances.find(c=>c.id===selectedClient.id);
+  const activeProjectPlan = projectProgressPlan(categories,activeClient?.progress_items);
+  const activeProjectSummary = projectProgressSummary(activeProjectPlan);
   const clientRows=rows.filter(t=>t.client_id===selectedClient?.id);
   const clientMetrics=reportMetrics(clientRows);
   useEffect(()=>{setClientTxFilter('all');},[selectedClient?.id]);
@@ -163,6 +166,17 @@ function App() {
       throw err;
     }finally{setBusy(false);}
   }
+  async function saveProjectProgress(items){
+    if(!activeClient)throw new Error('اختار عميل الأول');
+    setBusy(true);
+    try{
+      await updateClientProgress(activeClient.id,items,categories,engineer.id);
+      setModal(null);
+      await refresh();
+      if(navigator.onLine)await doSync();
+      else notify('خطة الإنجاز اتحفظت محليًا وهتتزامن مع المكتب عند الاتصال بالإنترنت.');
+    }finally{setBusy(false);}
+  }
   async function saveTx(data,id){const cents=parseCents(data.amount);if(!cents||data.type==='expense'&&(!data.categoryId||!data.kind||!data.description.trim())||data.type==='deposit'&&(!data.method||!data.recipientId)){alert('راجع الحقول المطلوبة والمبلغ');return;}
     setBusy(true);try{
       if(id)await updateTransaction(id,{...data,cents},engineer.id);
@@ -225,7 +239,11 @@ function App() {
     <div className="workarea"><header className="app-header"><div className="header-main"><IconButton title="القائمة" onClick={()=>setSidebarOpen(o=>!o)}><Menu size={21}/></IconButton><Logo size="header"/><div><small>AE FINANCE / WORKSPACE</small><h1>{selectedClient?'تفاصيل العميل':titles[tab]}</h1></div></div><div className="header-actions"><span className={`network-pill ${online?'online':'offline'}`} title={online?'متصل بالإنترنت':'لا يوجد اتصال'}>{online?<Cloud size={15}/>:<CloudOff size={15}/>}<span>{online?'متصل':'أوفلاين'}</span></span><IconButton title="مزامنة البيانات" onClick={doSync} disabled={busy}><RefreshCw className={busy?'spin':''} size={19}/></IconButton><span className="header-avatar" title={engineer.display_name}><UserRound size={18}/></span></div></header>
     {error&&<div className="app-alert"><AlertCircle size={17}/><span>{error}</span><IconButton title="إغلاق التنبيه" onClick={()=>setError('')}><X size={16}/></IconButton></div>}
     <main className="main-content">
-      {selectedClient&&activeClient?<><div className="section-heading"><button className="backlink" onClick={()=>setSelectedClient(null)}><ArrowRight size={17}/> العملاء</button><div><h2>{activeClient.name}</h2><p>{activeClient.project_name||'حساب العميل'}</p></div><div className="client-header-actions">
+      {selectedClient&&activeClient?<><div className="section-heading"><button className="backlink" onClick={()=>setSelectedClient(null)}><ArrowRight size={17}/> العملاء</button><div className="client-heading-info">
+        <h2>{activeClient.name}</h2>
+        <p>{activeClient.project_name||'حساب العميل'}</p>
+        <ProjectProgressBar summary={activeProjectSummary} onManage={()=>setModal({type:'projectProgress'})}/>
+      </div><div className="client-header-actions">
           <Button variant="outline" className="client-edit-top" onClick={()=>setModal({type:'editClient'})}><Pencil size={16}/> تعديل بيانات العميل</Button>
           <Button className="client-add-top" onClick={()=>setModal({type:'chooseTx'})}><Plus size={18}/> معاملة جديدة</Button>
         </div></div>
@@ -276,6 +294,8 @@ function App() {
     {modal?.type==='client'&&<ClientForm onClose={()=>setModal(null)} onSave={saveClient}/>}
     {modal?.type==='editClient'&&activeClient&&<ClientForm key={activeClient.id} client={activeClient} onClose={()=>setModal(null)} onSave={saveEditedClient} saving={busy}/>}
     
+    {modal?.type==='projectProgress'&&activeClient&&<ProjectProgressEditor key={activeClient.id} client={activeClient}
+      categories={categories} onClose={()=>setModal(null)} onSave={saveProjectProgress} saving={busy}/>}
     {modal?.type==='supervisionRate'&&activeClient&&<SupervisionPercentForm client={activeClient} onClose={()=>setModal(null)} onSave={saveSupervisionPercent} saving={busy}/>}
     {modal?.type==='chooseTx'&&<Modal title="اختار نوع المعاملة" onClose={()=>setModal(null)}><div className="tx-choices"><button onClick={()=>setModal({type:'tx',txType:'expense'})}><ArrowUpRight size={26}/> صرف</button><button onClick={()=>setModal({type:'tx',txType:'deposit'})}><ArrowDownLeft size={26}/> إيداع</button><button onClick={()=>setModal({type:'tx',txType:'supervision'})}><Wallet size={26}/> نسبة إشراف</button></div></Modal>}
     {modal?.type==='tx'&&<TransactionForm key={modal.item?.id||modal.txType} client={selectedClient||clients.find(c=>c.id===modal.item?.client_id)} type={modal.txType} item={modal.item} categories={activeCategories} engineers={activeEngineers} onClose={()=>setModal(null)} onSave={saveTx} saving={busy}/>}
