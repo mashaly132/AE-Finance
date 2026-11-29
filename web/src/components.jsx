@@ -321,7 +321,7 @@ function ManageList({ title, rows, isEngineer, onClose, onAdd, onToggle, loading
   const [name,setName]=useState('');
   return <Modal title={title} onClose={onClose}><form className="inline-add" onSubmit={e=>{e.preventDefault();onAdd(name).then(()=>setName(''));}}><input placeholder={isEngineer?'اسم المهندس':'اسم البند'} value={name} onChange={e=>setName(e.target.value)} required/><Button type="submit" disabled={loading}><Plus size={17}/> إضافة</Button></form><div className="manage-list">{rows.map(r=><label className="manage-item" key={r.id}><span><b>{isEngineer?r.display_name:r.name}</b><small>{r.active?'مفعّل':'موقوف'}</small></span><input type="checkbox" checked={r.active} onChange={e=>onToggle(r.id,e.target.checked)}/></label>)}</div></Modal>;
 }
-function ReportDocument({ rows, clients=[], clientLabel, from, to, progressSummary=null, progressPlan=null, progressCategories=[] }) {
+function ReportDocument({ rows, clients=[], clientLabel, from, to, progressSummary=null }) {
   const m=reportMetrics(rows),expenses=groupExpenses(rows),deposits=groupDeposits(rows);
   const due=clients.reduce((total,c)=>{
     const spent=rows.filter(t=>t.client_id===c.id && t.transaction_type==='expense').reduce((s,t)=>s+t.cents,0);
@@ -332,16 +332,6 @@ function ReportDocument({ rows, clients=[], clientLabel, from, to, progressSumma
     {progressSummary&&<section className="portal-pdf-progress">
       <h3>نسبة إنجاز المشروع: {Number(progressSummary.percent).toLocaleString('en-US')}%</h3>
       <div className="portal-pdf-track"><div style={{width:`${progressSummary.percent}%`}}/></div>
-      <table><thead><tr><th>البند</th><th>الوزن</th><th>الحالة</th></tr></thead><tbody>
-        {Object.entries(progressPlan||{}).map(([id,item])=>{
-          const category=progressCategories.find(c=>c.id===id);
-          if(!category||category.counts_toward_progress===false||category.name==='نضافة')return null;
-          return <tr key={id}><td>{category.name}</td>
-            <td>{Number(item.weight).toLocaleString('en-US')}%</td>
-            <td>{item.status==='completed'?'مكتمل':item.status==='excluded'?'مستبعد من الإنجاز':'قيد التنفيذ'}</td>
-          </tr>;
-        })}
-      </tbody></table>
     </section>}
     <div className="doc-kpis"><div><span>الإيداعات</span><b>{formatMoney(m.dep)}</b></div><div><span>المصروفات</span><b>{formatMoney(m.exp)}</b></div><div><span>الإشراف المستحق</span><b>{formatMoney(due)}</b></div><div><span>الإشراف المحصّل يدويًا</span><b>{formatMoney(m.sup)}</b></div><div><span>الإشراف المتبقي</span><b>{formatMoney(outstanding)}</b></div><div><span>الرصيد بعد التحصيل</span><b>{formatMoney(m.dep-m.exp-m.sup)}</b></div></div>
     <h3>بنود المصروفات — خامات ومصنعية</h3>
