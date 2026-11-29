@@ -4,15 +4,14 @@ import { Logo, Button, Modal, ProjectProgressBar, ReportDocument, ExpenseBreakdo
 import { supabase, url, key, dateAr, formatMoney, isoToday, hydrateTransactions } from './data';
 import { exportPdf, groupExpenses, reportMetrics } from './export';
 import { projectProgressPlan, projectProgressSummary } from './progress';
+import { generateClientPortalCode, hashClientPortalCode } from './client-portal-code';
 
 // The code is shown to office staff only once, at creation or rotation.
 // All other office lookups expose activation status, NEVER the plaintext code.
 export async function createClientAccessCode(clientId,engineerId) {
   if(!supabase)throw new Error('اتصال المكتب غير متاح');
-  const bytes=crypto.getRandomValues(new Uint8Array(16));
-  const code='AF-'+Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
-  const buffer=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code));
-  const code_hash=Array.from(new Uint8Array(buffer),x=>x.toString(16).padStart(2,'0')).join('');
+  const code=generateClientPortalCode();
+  const code_hash=await hashClientPortalCode(code);
   const {error}=await supabase.from('client_portal_access').upsert({
     client_id:clientId,code_hash,enabled:true,modified_by_engineer_id:engineerId,updated_at:new Date().toISOString()
   },{onConflict:'client_id'});
