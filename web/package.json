@@ -7,7 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test:progress": "node --test src/progress.test.js"
+    "test:progress": "node --test src/progress.test.js",
+    "test:portal": "node --test src/client-portal-code.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.57.0",
