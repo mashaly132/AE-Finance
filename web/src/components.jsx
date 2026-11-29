@@ -15,7 +15,7 @@ import {
 } from './data';
 import { exportExcel, exportPdf, groupExpenses, groupDeposits, reportMetrics } from './export';
 import { OFFICE_LOGO_EVENT, cachedOfficeLogo, loadOfficeLogo } from './brand';
-import { projectProgressPlan, projectProgressSummary, validateProjectProgressPlan, isProgressCategoryEligible } from './progress';
+import { projectProgressPlan, projectProgressSummary, validateProjectProgressPlan, isProgressCategoryEligible, projectEstimatedAmounts } from './progress';
 import './style.css';
 
 const methods = { cash:'نقدي', instapay:'InstaPay', vodafone_cash:'Vodafone Cash' };
@@ -178,9 +178,12 @@ function ProjectProgressBar({ summary, onManage }) {
 
 function ProjectProgressEditor({ client, categories, onClose, onSave, saving=false }) {
   const [plan,setPlan]=useState(()=>projectProgressPlan(categories,client?.progress_items));
+  const [budget,setBudget]=useState(client?.estimated_project_budget==null?'':String(client.estimated_project_budget));
   const [addCategory,setAddCategory]=useState('');
   const [error,setError]=useState('');
   const summary=projectProgressSummary(plan);
+  let estimates=null;
+  try { estimates=projectEstimatedAmounts(plan,budget); } catch { estimates=null; }
   const byId=new Map(categories.filter(isProgressCategoryEligible).map(cat=>[cat.id,cat]));
   const includedRows=Object.keys(plan).filter(id=>byId.has(id))
     .sort((a,b)=>(plan[a].status==='excluded')-(plan[b].status==='excluded') ||
@@ -192,12 +195,23 @@ function ProjectProgressEditor({ client, categories, onClose, onSave, saving=fal
     setError('');
     try{
       const validated=validateProjectProgressPlan(plan,categories);
-      await onSave(validated);
+      await onSave({items:validated,budget});
     }catch(err){setError(err?.message||'تعذر حفظ خطة الإنجاز');}
   };
   return <Modal title="إدارة نسبة إنجاز المشروع" subtitle={client?.name||''} onClose={onClose}>
     <form className="form-stack project-progress-editor" onSubmit={save}>
       <ProjectProgressBar summary={summary}/>
+      <Field label="قيمة المشروع التقديرية (جنيه) — اختياري" type="number" value={budget}
+        onChange={setBudget} inputMode="decimal" placeholder="مثال: 1000000"/>
+      <p className="progress-form-hint">القيمة دي للتخطيط فقط، مش رصيد العميل أو المصروفات الفعلية. لو كتبتها هتظهر القيمة التقديرية لكل بند تلقائيًا حسب وزنه.</p>
+      <div className="progress-presets-line">
+        <span>الأوزان المبدئية مستندة إلى تقديرات تشطيبات مصر 2026، وبتتوزع حسب حجم كل بند مش بالتساوي.</span>
+        <Button variant="outline" onClick={()=>{
+          if(window.confirm('تطبيق التوزيع التقديري الجديد هيرجع أوزان البنود ويخلّيها قيد التنفيذ. هل تريد المتابعة؟')){
+            setPlan(projectProgressPlan(categories,{}));
+          }
+        }}>تطبيق الأوزان التقديرية</Button>
+      </div>
       <p className="supervision-note">حدّد الوزن النسبي لكل بند، وبعد إنجازه اختار «مكتمل». لو البند مش داخل في المشروع اختار «استبعاد»؛ ساعتها هيتشال من حساب النسبة ويتوزع الإجمالي على البنود المتبقية، من غير اعتباره مكتمل. المصروفات والمعاملات المالية مش هتتغير.</p>
       <div className="progress-items-list">
         {includedRows.map(id=>{
@@ -205,6 +219,10 @@ function ProjectProgressEditor({ client, categories, onClose, onSave, saving=fal
           return <div key={id} className={`progress-item ${entry.status==='excluded'?'is-excluded':entry.status==='completed'?'is-completed':''}`}>
             <div className="progress-item-header"><strong>{cat.name}</strong>
               {entry.status==='completed'?<span className="progress-item-state done">مكتمل</span>:entry.status==='excluded'?<span className="progress-item-state muted">مستبعد من الحساب</span>:<span className="progress-item-state">قيد التنفيذ</span>}
+            </div>
+            <div className="progress-item-budget">
+              <span>{entry.status==='excluded'?'البند مستبعد من حساب المشروع':`حصته الحالية من المشروع: ${summary.totalWeight ? (Number(entry.weight)/summary.totalWeight*100).toLocaleString('en-US',{maximumFractionDigits:1}) : 0}%`}</span>
+              {entry.status!=='excluded'&&estimates&&<strong dir="ltr">القيمة التقديرية: {formatMoney(estimates[id]||0)}</strong>}
             </div>
             <div className="progress-item-controls">
               <label className="progress-weight-field"><span>وزن البند (%)</span>
@@ -233,7 +251,7 @@ function ProjectProgressEditor({ client, categories, onClose, onSave, saving=fal
           setAddCategory('');
         }}><Plus size={16}/> إضافة بند</Button>
       </div>}
-      <small className="progress-form-hint">الوزن نسبي: البرنامج بيقسم وزن البنود المكتملة على مجموع أوزان البنود غير المستبعدة، حتى لو مجموع الأوزان مش 100%.</small>
+      <small className="progress-form-hint">القيم والنسب هنا استرشادية قابلة للتعديل حسب المقايسة. النظام بيقسم الأوزان على مجموع البنود غير المستبعدة، ولا يغيّر المصروفات المسجلة.</small>
       {error&&<p className="inline-error" role="alert">{error}</p>}
       <div className="modal-actions"><Button variant="ghost" onClick={onClose} disabled={saving}>إلغاء</Button>
         <Button type="submit" disabled={saving}>{saving?'جاري الحفظ...':'حفظ خطة الإنجاز'}</Button></div>
