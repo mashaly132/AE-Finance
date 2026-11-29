@@ -147,7 +147,7 @@ export async function pendingCount() {
 const fields = {
   clients: 'id,name,project_name,phone,address,notes,active,supervision_percent,progress_items,modified_by_engineer_id',
   transactions: 'id,client_id,transaction_type,amount,transaction_date,description,notes,expense_category_id,expense_kind,payment_method,received_by_engineer_id,recorded_by_engineer_id,modified_by_engineer_id,deleted_at,created_at,idempotency_key,supervision_source_deposit_id',
-  engineers: 'id,display_name,active', expense_categories: 'id,name,sort_order,active'
+  engineers: 'id,display_name,active', expense_categories: 'id,name,sort_order,active,counts_toward_progress'
 };
 async function pullTable(table) {
   const records = [];
