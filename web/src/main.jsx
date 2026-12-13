@@ -121,6 +121,7 @@ function App() {
     clientTxFilter==='all'||
     (clientTxFilter.startsWith('category:')&&t.expense_category_id===clientTxFilter.slice(9))
   );
+  const visibleClientExpenseTotal=visibleClientExpenses.reduce((total,t)=>total+t.cents,0);
   async function saveSupervisionPercent(value){
     if(!activeClient)throw new Error('اختار عميل الأول');
     setBusy(true);
@@ -268,7 +269,7 @@ function App() {
                 <div className="client-tx-section-title"><span className="client-tx-icon expense"><ArrowUpRight size={19}/></span>
                   <div><h3>المصروفات</h3><small>{visibleClientExpenses.length} من {clientExpenses.length} معاملة</small></div>
                 </div>
-                <strong className="client-transaction-total negative" dir="ltr">{formatMoney(clientMetrics.exp)}</strong>
+                <strong className="client-transaction-total negative" dir="ltr">{formatMoney(visibleClientExpenseTotal)}</strong>
               </div>
               <div className="client-tx-toolbar">
                 <Select label="فلتر المصروفات حسب البند" value={clientTxFilter} onChange={setClientTxFilter} blank={null} items={clientTxOptions}/>
