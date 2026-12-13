@@ -300,3 +300,43 @@
 .portal-code-row code{display:block;width:100%;padding:9px;background:white;border-radius:7px;border:1px solid #edf0f1;font-size:12px;text-align:center;direction:ltr;word-break:break-all;user-select:all}
 .portal-code-row small{font-size:11px;color:#97733c;line-height:1.6}
 @media(min-width:640px){.portal-legacy-form{grid-template-columns:minmax(0,1fr) auto;align-items:center}.portal-legacy-form .btn{width:auto}}
+
+
+/* Client transaction layout: expenses (right), deposits (left), supervision (below). */
+.client-transactions-section{display:grid;gap:14px;min-width:0}
+.client-transactions-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.client-transactions-heading h3{color:var(--navy);font-size:17px;margin:0 0 4px}
+.client-transactions-heading p{font-size:12px;color:var(--muted);margin:0;line-height:1.7}
+.client-transaction-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:16px;align-items:stretch;min-width:0;direction:rtl}
+.client-transaction-panel{margin-bottom:0;min-width:0;height:100%}
+.client-expenses-panel{border-top:3px solid var(--red)}
+.client-deposits-panel{border-top:3px solid var(--green)}
+.client-transaction-panel-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:15px}
+.client-tx-section-title{display:flex;align-items:center;gap:10px;min-width:0}
+.client-tx-section-title>div{min-width:0}
+.client-tx-section-title h3{font-size:15px;line-height:1.5;margin:0}
+.client-tx-section-title small{font-size:11px;color:var(--muted);display:block;line-height:1.6}
+.client-tx-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:12px}
+.client-tx-icon.expense{color:var(--red);background:#fff0ef}
+.client-tx-icon.deposit{color:var(--green);background:#e8f6ef}
+.client-tx-icon.supervision{color:#986d35;background:#f5ebda}
+.client-transaction-total{font-size:clamp(13px,1.3vw,16px);font-weight:850;overflow-wrap:anywhere}
+.client-transaction-panel .client-tx-toolbar{margin:0 0 12px;gap:7px}
+.client-transaction-panel .client-tx-toolbar .form-field{flex:1 1 190px}
+.client-transaction-panel .client-tx-toolbar .btn{min-height:42px;font-size:11px;padding:9px 12px}
+.client-transaction-panel .tx-card{gap:8px}
+.client-transaction-panel .tx-end{min-width:85px}
+.client-transaction-panel .tx-content{min-width:0}
+.client-supervision-transactions{margin-bottom:0;border-top:3px solid var(--gold)}
+.client-supervision-transactions .panel-head{flex-wrap:wrap}
+.client-supervision-history{margin-top:17px;border-top:1px solid #e9e4d9;padding-top:17px}
+.client-supervision-history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:7px}
+.client-supervision-history-head h4{font-size:13px;color:var(--navy);margin:0}
+.client-supervision-history-head small{font-size:11px}
+@media(max-width:520px){
+ .client-transaction-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .client-transactions-heading{align-items:flex-start}
+ .client-transactions-heading .subdued-pill{font-size:10px}
+ .client-transaction-panel .tx-content strong{white-space:normal;overflow-wrap:anywhere}
+ .client-transaction-panel .client-tx-toolbar .btn{flex:1 1 100%}
+}
