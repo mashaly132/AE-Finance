@@ -108,18 +108,18 @@ function App() {
   const clientRows=rows.filter(t=>t.client_id===selectedClient?.id);
   const clientMetrics=reportMetrics(clientRows);
   useEffect(()=>{setClientTxFilter('all');},[selectedClient?.id]);
+  // Each type has its own independent area; the category filter affects expenses only.
+  const clientExpenses=clientRows.filter(t=>t.transaction_type==='expense');
+  const clientDeposits=clientRows.filter(t=>t.transaction_type==='deposit');
+  const clientSupervisionRows=clientRows.filter(t=>t.transaction_type==='supervision');
   const clientTxOptions=[
-    {id:'all',label:'كل المعاملات'},
-    {id:'type:expense',label:'كل المصروفات'},
-    {id:'type:deposit',label:'كل الإيداعات'},
-    {id:'type:supervision',label:'نسبة إشراف'},
-    ...categories.filter(cat=>clientRows.some(t=>t.transaction_type==='expense'&&t.expense_category_id===cat.id))
+    {id:'all',label:'كل بنود المصروفات'},
+    ...categories.filter(cat=>clientExpenses.some(t=>t.expense_category_id===cat.id))
       .map(cat=>({id:'category:'+cat.id,label:cat.name}))
   ];
-  const visibleClientRows=clientRows.filter(t=>
+  const visibleClientExpenses=clientExpenses.filter(t=>
     clientTxFilter==='all'||
-    (clientTxFilter.startsWith('type:')&&t.transaction_type===clientTxFilter.slice(5))||
-    (clientTxFilter.startsWith('category:')&&t.transaction_type==='expense'&&t.expense_category_id===clientTxFilter.slice(9))
+    (clientTxFilter.startsWith('category:')&&t.expense_category_id===clientTxFilter.slice(9))
   );
   async function saveSupervisionPercent(value){
     if(!activeClient)throw new Error('اختار عميل الأول');
@@ -229,11 +229,11 @@ function App() {
     if(format==='xlsx')await exportExcel(filteredReport,clientLabel,clients);
     else await exportPdf(document.getElementById('print-report'),`AE-Finance-Report-${isoToday()}.pdf`);
   }catch(e){alert('حصل خطأ أثناء تجهيز التقرير: '+e.message);}finally{setExporting(false);}}
-  const txnList=(list)=><div className="transactions-list">{list.length?list.map(t=><article className="tx-card" key={t.id}><span className={`tx-bubble ${t.transaction_type}`}>
+  const txnList=(list,emptyMessage='مفيش معاملات في الجزء ده')=><div className="transactions-list">{list.length?list.map(t=><article className="tx-card" key={t.id}><span className={`tx-bubble ${t.transaction_type}`}>
     {t.transaction_type==='deposit'?<ArrowDownLeft size={20}/>:<ArrowUpRight size={20}/>}</span>
     <div className="tx-content"><strong>{t.description||'إيداع'}</strong><small>{dateAr(t.transaction_date)} • {t.clientName} {t.categoryName?`• ${t.categoryName}`:''}</small><span className={`tx-type ${t.transaction_type}`}>{t.transaction_type==='deposit'?'إيداع':t.transaction_type==='supervision'?'نسبة إشراف':'مصروف'}{!t.synced?' · لم تتم المزامنة':''}</span></div>
     <div className="tx-end"><strong className={t.transaction_type==='deposit'?'positive':'negative'} dir="ltr">{t.transaction_type==='deposit'?'+':'-'}{formatMoney(t.cents)}</strong><div className="tx-actions">{!t.supervision_source_deposit_id&&<><IconButton title="تعديل" onClick={()=>{setSelectedClient(clients.find(c=>c.id===t.client_id));setModal({type:'tx',txType:t.transaction_type,item:t});}}><Pencil size={17}/></IconButton><IconButton title="حذف" danger onClick={()=>deleteTx(t)}><Trash2 size={17}/></IconButton></>}</div></div>
-  </article>):<Empty message="مفيش معاملات في الجزء ده" Icon={Receipt}/>}</div>;
+  </article>):<Empty message={emptyMessage} Icon={Receipt}/>}</div>;
   if(portalMode)return <ClientPortal onBack={()=>{window.location.hash='';setPortalMode(false);}}/>;
   if(!configured)return <div className="config-error"><AlertCircle size={30}/><h2>بيانات اتصال Supabase ناقصة</h2><p>راجع إعدادات Vercel الخاصة بالمشروع.</p></div>;
   if(session===undefined)return <div className="splash"><Logo size="small"/><RefreshCw className="spin" size={23}/></div>;
@@ -257,23 +257,53 @@ function App() {
           <Button className="client-add-top" onClick={()=>setModal({type:'chooseTx'})}><Plus size={18}/> معاملة جديدة</Button>
         </div></div>
         <div className="metrics-grid"><MoneyCard label="الإيداعات" cents={clientMetrics.dep} kind="green" Icon={ArrowDownLeft}/><MoneyCard label="المصروفات" cents={clientMetrics.exp} kind="red" Icon={ArrowUpRight}/><MoneyCard label="نسبة الإشراف المحصلة" cents={activeClient.supPaid} Icon={Wallet}/><MoneyCard label="الرصيد بعد الإشراف" cents={activeClient.balance} Icon={Wallet}/></div>
-        <section className="panel supervision-panel" aria-label="ملخص نسبة الإشراف">
-          <div className="panel-head"><div><h3>نسبة الإشراف — {Number(activeClient.supervision_percent||0).toLocaleString('en-US')}%</h3><small>بتتحسب على إجمالي مصروفات العميل</small></div><Button variant="outline" onClick={()=>setModal({type:'supervisionRate'})}><Pencil size={16}/> تعديل النسبة</Button></div>
-          <div className="supervision-summary">
-            <div><span>الإشراف المستحق حتى الآن</span><strong>{formatMoney(activeClient.supDue)}</strong></div>
-            <div><span>الإشراف المحصّل بالفعل</span><strong>{formatMoney(activeClient.supPaid)}</strong></div>
-            <div><span>المتبقي من الإشراف</span><strong>{formatMoney(activeClient.supRemaining)}</strong>{activeClient.supOverpaid>0&&<small>زيادة تحصيل: {formatMoney(activeClient.supOverpaid)}</small>}</div>
+        <section className="client-transactions-section" aria-label="حركة حساب العميل">
+          <div className="client-transactions-heading">
+            <div><h3>حركة حساب العميل</h3><p>المصروفات والإيداعات منفصلين، ونسبة الإشراف أسفلهم.</p></div>
+            <span className="subdued-pill"><Receipt size={16}/>{clientRows.length} معاملة</span>
           </div>
-          <p className="supervision-note">المستحق بيتحسب كنسبة من المصروفات فقط. مش هيتخصم ولا هيتسجل كمحصّل تلقائيًا؛ لما تستلم الإشراف، سجّل معاملة «نسبة إشراف» بالمبلغ والتاريخ.</p>
+          <div className="client-transaction-grid">
+            <section className="panel client-transaction-panel client-expenses-panel" aria-label="مصروفات العميل">
+              <div className="panel-head client-transaction-panel-head">
+                <div className="client-tx-section-title"><span className="client-tx-icon expense"><ArrowUpRight size={19}/></span>
+                  <div><h3>المصروفات</h3><small>{visibleClientExpenses.length} من {clientExpenses.length} معاملة</small></div>
+                </div>
+                <strong className="client-transaction-total negative" dir="ltr">{formatMoney(clientMetrics.exp)}</strong>
+              </div>
+              <div className="client-tx-toolbar">
+                <Select label="فلتر المصروفات حسب البند" value={clientTxFilter} onChange={setClientTxFilter} blank={null} items={clientTxOptions}/>
+                {clientTxFilter!=='all'&&<Button variant="ghost" onClick={()=>setClientTxFilter('all')}>مسح الفلتر</Button>}
+              </div>
+              {txnList(visibleClientExpenses,'مفيش مصروفات في البند ده')}
+            </section>
+            <section className="panel client-transaction-panel client-deposits-panel" aria-label="إيداعات العميل">
+              <div className="panel-head client-transaction-panel-head">
+                <div className="client-tx-section-title"><span className="client-tx-icon deposit"><ArrowDownLeft size={19}/></span>
+                  <div><h3>الإيداعات</h3><small>{clientDeposits.length} معاملة</small></div>
+                </div>
+                <strong className="client-transaction-total positive" dir="ltr">{formatMoney(clientMetrics.dep)}</strong>
+              </div>
+              {txnList(clientDeposits,'لسه مفيش إيداعات للعميل')}
+            </section>
+          </div>
+          <section className="panel supervision-panel client-supervision-transactions" aria-label="نسبة الإشراف ومعاملاتها">
+            <div className="panel-head"><div className="client-tx-section-title">
+              <span className="client-tx-icon supervision"><Wallet size={19}/></span>
+              <div><h3>نسبة الإشراف — {Number(activeClient.supervision_percent||0).toLocaleString('en-US')}%</h3>
+                <small>المستحق بيتحسب على مصروفات العميل فقط</small></div>
+            </div><Button variant="outline" onClick={()=>setModal({type:'supervisionRate'})}><Pencil size={16}/> تعديل النسبة</Button></div>
+            <div className="supervision-summary">
+              <div><span>الإشراف المستحق حتى الآن</span><strong>{formatMoney(activeClient.supDue)}</strong></div>
+              <div><span>الإشراف المحصّل بالفعل</span><strong>{formatMoney(activeClient.supPaid)}</strong></div>
+              <div><span>المتبقي من الإشراف</span><strong>{formatMoney(activeClient.supRemaining)}</strong>{activeClient.supOverpaid>0&&<small>زيادة تحصيل: {formatMoney(activeClient.supOverpaid)}</small>}</div>
+            </div>
+            <p className="supervision-note">المستحق بيتحسب كنسبة من المصروفات فقط. مش هيتخصم ولا هيتسجل كمحصّل تلقائيًا؛ لما تستلم الإشراف، سجّل معاملة «نسبة إشراف» بالمبلغ والتاريخ.</p>
+            <div className="client-supervision-history">
+              <div className="client-supervision-history-head"><h4>معاملات تحصيل الإشراف</h4><small>{clientSupervisionRows.length} معاملة</small></div>
+              {txnList(clientSupervisionRows,'لسه مفيش معاملات تحصيل إشراف')}
+            </div>
+          </section>
         </section>
-        <div className="panel">
-          <div className="panel-head"><h3>حركة حساب العميل</h3><span>{visibleClientRows.length} من {clientRows.length} معاملة</span></div>
-          <div className="client-tx-toolbar">
-            <Select label="فلتر معاملات العميل حسب البند" value={clientTxFilter} onChange={setClientTxFilter} blank={null} items={clientTxOptions}/>
-            {clientTxFilter!=='all'&&<Button variant="ghost" onClick={()=>setClientTxFilter('all')}>مسح الفلتر</Button>}
-          </div>
-          {txnList(visibleClientRows)}
-        </div>
       </>:tab===0?<><div className="welcome-block"><div><span className="eyebrow light">نظرة عامة</span><h2>أهلًا يا {engineer.display_name} 👋</h2><p>كل حسابات المكتب، في صورة واضحة.</p></div><div className="welcome-decoration"><TrendingUp size={54}/></div></div>
         <div className="metrics-grid"><MoneyCard label="إجمالي الإيداعات" cents={summary.dep} kind="green" Icon={ArrowDownLeft}/><MoneyCard label="إجمالي المصروفات" cents={summary.exp} kind="red" Icon={ArrowUpRight}/><MoneyCard label="صافي الرصيد بعد الإشراف" cents={summary.dep-summary.exp-summary.sup} Icon={Wallet}/></div>
         <div className="quick-stats"><div><Users size={21}/><span><b>{customerBalances.length}</b><small>عميل نشط</small></span></div><div><Receipt size={21}/><span><b>{rows.length}</b><small>معاملة</small></span></div><div><Cloud size={21}/><span><b>{pending}</b><small>بانتظار المزامنة</small></span></div></div>
