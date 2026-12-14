@@ -400,3 +400,27 @@
 }
 @media(max-width:779px){.bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr))}.bottom-nav button{min-width:0;font-size:9px}.bottom-nav button span{line-height:1.2;text-align:center;max-width:100%;white-space:normal;overflow-wrap:anywhere}.bottom-nav button svg{width:19px;height:19px}}
 @media(max-width:360px){.bottom-nav button{font-size:8px}.bottom-nav button svg{width:17px;height:17px}}
+
+
+/* PWA install and offline-state UI; zero auto sign-in bypass when disconnected. */
+.pwa-install-control{width:100%;margin:10px 0;min-width:0}
+.pwa-install-button{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:44px;padding:10px 13px;border:1px dashed #b89562;border-radius:12px;color:#203e4e;background:#fffaf1;font-size:12px;font-weight:750;white-space:normal;text-align:center}
+.pwa-install-button:hover{background:#f8efdf}
+.pwa-install-instructions{display:flex;align-items:flex-start;gap:8px;padding:13px;margin-top:9px;background:#eef4f7;border-radius:10px;border:1px solid #dce8ee;color:#375466;font-size:12px;line-height:1.9;text-align:right}
+.pwa-queue-banner{display:flex;align-items:center;gap:11px;margin:10px 16px 0;padding:12px 14px;border-radius:12px;border:1px solid #f0dfb8;background:#fff9e9;color:#71562a;flex-wrap:wrap}
+.pwa-queue-banner.offline{border-color:#ecd4bf;background:#fff4eb;color:#874f28}
+.pwa-queue-banner>div{display:grid;gap:4px;flex:1;min-width:170px}
+.pwa-queue-banner strong{font-size:12px}
+.pwa-queue-banner span{font-size:11px;line-height:1.7}
+.pwa-queue-sync{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:9px;background:#fff;border:1px solid #ddcaa1;color:#795b2a;padding:8px 12px;font-size:11px;font-weight:750}
+.sync-conflicts{margin:0 0 18px;padding:17px;border-radius:16px;background:#fff9ed;border:1px solid #dfc49c;display:grid;gap:12px}
+.sync-conflicts h3{margin:0;font-size:16px;color:#735323}
+.sync-conflicts>p{font-size:12px;line-height:1.8;color:#866a42;margin:0}
+.sync-conflict-item{padding:13px;border:1px solid #eee0c2;border-radius:11px;background:#fff;display:grid;gap:9px}
+.sync-conflict-item>strong{font-size:13px;color:#213e4e;overflow-wrap:anywhere}
+.sync-conflict-values{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sync-conflict-values>span{font-size:11px;border-radius:8px;padding:8px;background:#f4f7f9;color:#455e6b;overflow-wrap:anywhere}
+.sync-conflict-actions{display:flex;flex-wrap:wrap;gap:8px}
+.sync-conflict-actions button{display:flex;align-items:center;gap:6px;border:1px solid #d9dfdf;background:#f8fafb;border-radius:9px;padding:10px;font-size:11px;font-weight:750;color:#243f4d}
+.sync-conflict-actions button:disabled{opacity:.55}
+@media(min-width:780px){.pwa-queue-banner{margin:13px 32px 0}}
