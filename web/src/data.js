@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { validateProjectProgressPlan, validateEstimatedProjectBudget } from './progress';
+import { canSafelyOverwrite, dbPayload, isSameSyncedPayload } from './sync-safety';
 
 export const officeEmail = import.meta.env.VITE_OFFICE_EMAIL || 'mashalybasha@gmail.com';
 export const officeUsername = import.meta.env.VITE_OFFICE_USERNAME || 'AE-Designs';
@@ -146,41 +147,121 @@ export async function pendingCount() {
   return clients.filter(x => !x.synced).length + transactions.filter(x => !x.synced).length;
 }
 const fields = {
-  clients: 'id,name,project_name,phone,address,notes,active,supervision_percent,progress_items,estimated_project_budget,modified_by_engineer_id',
-  transactions: 'id,client_id,transaction_type,amount,transaction_date,description,notes,expense_category_id,expense_kind,payment_method,received_by_engineer_id,recorded_by_engineer_id,modified_by_engineer_id,deleted_at,created_at,idempotency_key,supervision_source_deposit_id',
-  engineers: 'id,display_name,active', expense_categories: 'id,name,sort_order,active,counts_toward_progress'
+  clients:'id,name,project_name,phone,address,notes,active,supervision_percent,progress_items,estimated_project_budget,modified_by_engineer_id,updated_at',
+  transactions:'id,client_id,transaction_type,amount,transaction_date,description,notes,expense_category_id,expense_kind,payment_method,received_by_engineer_id,recorded_by_engineer_id,modified_by_engineer_id,deleted_at,created_at,idempotency_key,supervision_source_deposit_id,updated_at',
+  engineers:'id,display_name,active',
+  expense_categories:'id,name,sort_order,active,counts_toward_progress'
 };
 async function pullTable(table) {
-  const records = [];
-  for (let start = 0; ; start += 1000) {
-    const { data, error } = await supabase.from(table).select(fields[table]).order('id').range(start, start + 999);
-    if (error) throw error;
+  const records=[];
+  for(let start=0;;start+=1000){
+    const {data,error}=await supabase.from(table).select(fields[table]).order('id').range(start,start+999);
+    if(error)throw error;
     records.push(...data);
-    if (data.length < 1000) break;
+    if(data.length<1000)break;
   }
   return records;
 }
-export async function sync() {
-  if (!supabase || !navigator.onLine) return { offline: true };
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return { signedOut: true };
-  for (const table of ['clients', 'transactions']) {
-    const pending = (await all(table)).filter(x => !x.synced);
-    if (pending.length) {
-      const remote = pending.map(({ synced, ...row }) => table === 'transactions' ? { ...row, idempotency_key: row.id } : row);
-      const { error } = await supabase.from(table).upsert(remote, { onConflict: 'id' });
-      if (error) throw error;
-      for (const item of pending) await put(table, { ...item, synced: true });
+async function fetchRemote(table,id) {
+  const {data,error}=await supabase.from(table).select(fields[table]).eq('id',id).maybeSingle();
+  if(error)throw error;
+  return data;
+}
+async function acknowledgeSynced(table,pending,saved) {
+  // Don't accidentally clear a NEW edit made while the network request was in flight.
+  const current=await get(table,pending.id);
+  if(!current)return;
+  if(isSameSyncedPayload(table,current,pending)){
+    await put(table,{...saved,synced:true});
+  }else{
+    await put(table,{...current,updated_at:saved.updated_at,synced:false});
+  }
+}
+let syncInFlight=null;
+async function doSyncCore(){
+  if(!supabase||!navigator.onLine)return {offline:true,conflicts:[]};
+  const {data:{session},error:authError}=await supabase.auth.getSession();
+  if(authError)throw authError;
+  if(!session)return {signedOut:true,conflicts:[]};
+  const conflicts=[];
+  for(const table of ['clients','transactions']){
+    const pending=(await all(table)).filter(row=>!row.synced);
+    for(const item of pending){
+      const remote=await fetchRemote(table,item.id);
+      if(remote && isSameSyncedPayload(table,item,remote)){
+        await acknowledgeSynced(table,item,remote);
+        continue;
+      }
+      // Existing rows that lack a saved remote revision are legacy local edits.
+      // Never overwrite newer office data with them silently.
+      if((remote&&!canSafelyOverwrite(item,remote))||(!remote&&item.updated_at)){
+        conflicts.push({table,id:item.id,local:item,remote});
+        continue;
+      }
+      const payload=dbPayload(table,item);
+      if(!remote){
+        const {data,error}=await supabase.from(table).insert(payload).select(fields[table]).single();
+        if(error){
+          if(error.code==='23505'){
+            conflicts.push({table,id:item.id,local:item,remote:await fetchRemote(table,item.id)});
+            continue;
+          }
+          throw error;
+        }
+        await acknowledgeSynced(table,item,data);
+      }else{
+        const {id,...changes}=payload;
+        // The timestamp comparison is performed ATOMICALLY in PostgreSQL.
+        const {data,error}=await supabase.from(table).update(changes)
+          .eq('id',item.id).eq('updated_at',item.updated_at)
+          .select(fields[table]).maybeSingle();
+        if(error)throw error;
+        if(!data){
+          const latest=await fetchRemote(table,item.id);
+          if(latest && isSameSyncedPayload(table,item,latest))
+            await acknowledgeSynced(table,item,latest);
+          else conflicts.push({table,id:item.id,local:item,remote:latest});
+        }else await acknowledgeSynced(table,item,data);
+      }
     }
   }
-  for (const table of tables) {
-    const local = await all(table);
-    const pending = new Set(local.filter(x => !x.synced).map(x => x.id));
-    const remote = await pullTable(table);
-    for (const row of remote) if (!pending.has(row.id)) await put(table, { ...row, synced: true });
+  for(const table of tables){
+    const remote=await pullTable(table);
+    for(const row of remote){
+      const current=await get(table,row.id);
+      if(current && !current.synced)continue; // queued edits take priority locally
+      await put(table,{...row,synced:true});
+    }
   }
-  return { ok: true };
+  return {ok:conflicts.length===0,conflicts};
 }
+export function sync(){
+  if(!syncInFlight)syncInFlight=doSyncCore().finally(()=>{syncInFlight=null;});
+  return syncInFlight;
+}
+/**
+ * Explicit conflict review. Neither option changes the server without an
+ * optimistic revision comparison on the next sync. Never discard local changes
+ * without an engineer's confirmation in the UI.
+ */
+export async function resolveSyncConflict(conflict,choice){
+  if(!navigator.onLine)throw new Error('راجع تعارض المزامنة بعد رجوع الإنترنت');
+  const {table,id,remote:seen}=conflict;
+  if(!['clients','transactions'].includes(table)||!['remote','local'].includes(choice))
+    throw new Error('اختيار غير صحيح');
+  const latest=await fetchRemote(table,id);
+  if(!latest||!seen||latest.updated_at!==seen.updated_at)
+    throw new Error('نسخة السيرفر اتغيرت تاني. اضغط مزامنة وراجع النسخة الجديدة قبل الاختيار.');
+  const current=await get(table,id);
+  if(!current||current.synced)throw new Error('لم يعد فيه تعديل محلي يحتاج مراجعة');
+  if(choice==='remote'){
+    await put(table,{...latest,synced:true});
+  }else{
+    // The next sync will do a single conditional UPDATE using this revision.
+    await put(table,{...current,updated_at:latest.updated_at,synced:false});
+  }
+}
+
 export function hydrateTransactions(tx, clients, engineers, categories) {
   const c = new Map(clients.map(x => [x.id, x]));
   const e = new Map(engineers.map(x => [x.id, x]));
