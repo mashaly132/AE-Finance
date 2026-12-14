@@ -4,6 +4,7 @@ import { Logo, Button, Modal, ProjectProgressBar, ReportDocument, ExpenseBreakdo
 import { supabase, url, key, dateAr, formatMoney, isoToday, hydrateTransactions } from './data';
 import { exportPdf, groupExpenses, reportMetrics } from './export';
 import { projectProgressPlan, projectProgressSummary } from './progress';
+import { PwaInstallControl } from './pwa-ui';
 
 // Staff-only endpoint encrypts codes on the server and returns them to authorized
 // office accounts. The browser never gets the encryption key or service role.
@@ -237,6 +238,7 @@ export function ClientPortal({ onBack }) {
         {error&&<p className="inline-error" role="alert">{error}</p>}
         <Button type="submit" disabled={busy||!code.trim()}>{busy?<RefreshCw size={17} className="spin"/>:<LockKeyhole size={17}/>} {busy?'جاري التحقق...':'دخول حساب العميل'}</Button>
       </form>
+      <PwaInstallControl compact/>
       <button className="portal-back-link" type="button" onClick={onBack}><ArrowRight size={16}/> العودة لدخول المكتب</button>
       <p className="portal-login-hint"><ShieldCheck size={15}/> الحساب للمتابعة فقط. لا يمكن تعديل أي بيانات.</p>
     </div>
