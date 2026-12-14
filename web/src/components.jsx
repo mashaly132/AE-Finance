@@ -17,6 +17,7 @@ import { exportExcel, exportPdf, groupExpenses, groupDeposits, reportMetrics } f
 import { OFFICE_LOGO_EVENT, cachedOfficeLogo, loadOfficeLogo } from './brand';
 import { projectProgressPlan, projectProgressSummary, validateProjectProgressPlan, isProgressCategoryEligible, projectEstimatedAmounts } from './progress';
 import './style.css';
+import { PwaInstallControl } from './pwa-ui';
 
 const methods = { cash:'نقدي', instapay:'InstaPay', vodafone_cash:'Vodafone Cash' };
 const kinds = { materials:'خامات', labor:'مصنعية' };
@@ -114,6 +115,7 @@ function AuthLogin({ onLogin, onClientLogin, busy }) {
         <Button type="submit" disabled={busy} className="auth-submit">{busy?<RefreshCw className="spin" size={18}/>:<ArrowLeft size={18}/>} {busy?'جاري الدخول...':'دخول المكتب'}</Button>
       </form>
       {onClientLogin&&<div className="portal-login-access"><span>عندك كود متابعة مشروعك؟</span><Button variant="outline" onClick={onClientLogin}><UserRound size={18}/> تسجيل دخول عميل</Button></div>}
+      <PwaInstallControl compact/>
       <p className="login-footer"><LockKeyhole size={14}/> الحساب مخصص للمكتب فقط</p>
     </div></main></div>;
 }
