@@ -340,3 +340,63 @@
  .client-transaction-panel .tx-content strong{white-space:normal;overflow-wrap:anywhere}
  .client-transaction-panel .client-tx-toolbar .btn{flex:1 1 100%}
 }
+
+
+/* Dedicated monthly office supervision collection reports. */
+.office-reports-header{align-items:center}
+.office-reports-header .subdued-pill{white-space:normal;text-align:center}
+.office-reports-filter{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-bottom:15px}
+.office-reports-filter .form-field{flex:1 1 190px;max-width:300px}
+.office-reports-filter .btn{min-width:0;font-size:12px}
+.office-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-bottom:18px}
+.office-summary-grid>div{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;background:#fff;border:1px solid #e9eef2;border-radius:17px;padding:17px;box-shadow:var(--shadow)}
+.office-summary-grid>div svg{color:var(--gold)}
+.office-summary-grid>div>span{font-size:11px;color:var(--muted);line-height:1.7}
+.office-summary-grid>div>strong{color:var(--navy);font-size:clamp(17px,3vw,25px);font-weight:850;overflow-wrap:anywhere}
+.office-summary-grid>.office-summary-primary{grid-column:1/-1;background:linear-gradient(110deg,#142d3b,#285164);color:#fff;border-color:#285164}
+.office-summary-primary>span{color:#e3edf0!important;font-size:13px!important}
+.office-summary-primary>strong{font-size:clamp(24px,4vw,33px)!important;color:#fff!important}
+.office-summary-primary>small{color:#cfdfdf;font-size:11px}
+.office-month-list{display:grid;gap:14px}
+.office-month-panel{margin-bottom:0;border:1px solid #e6ecef;border-top:3px solid #b89562;padding:18px}
+.office-month-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:15px;border-bottom:1px solid #e9edf0}
+.office-month-name{display:flex;align-items:center;gap:10px;min-width:0}
+.office-month-calendar{width:44px;height:44px;border-radius:12px;background:#f6f0e7;color:#a07843;display:grid;place-items:center;flex:0 0 44px}
+.office-month-name h3{margin:0;font-size:17px}
+.office-month-name small{font-size:11px;display:block;margin-top:5px}
+.office-month-amount{display:grid;gap:5px;text-align:left;min-width:0}
+.office-month-amount small{font-size:10px}
+.office-month-amount strong{color:#217a5f;font-size:clamp(17px,3vw,24px);font-weight:850;overflow-wrap:anywhere}
+.office-month-clients{margin-top:14px}
+.office-month-subtitle{display:flex;align-items:center;gap:8px;color:#687b87;padding-bottom:5px}
+.office-month-subtitle h4{font-size:12px;color:var(--navy);margin:0}
+.office-month-client{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 3px;border-bottom:1px solid #eff2f4}
+.office-month-client:last-child{border-bottom:0}
+.office-month-client>span{font-size:12px;color:var(--navy);font-weight:750;min-width:0;overflow-wrap:anywhere}
+.office-month-client small{display:block;font-size:10px;font-weight:400;margin-top:5px}
+.office-month-client>strong{font-size:13px;white-space:nowrap;color:#217a5f}
+.office-month-details{margin-top:13px;padding-top:12px;border-top:1px solid #e8edf1}
+.office-month-details>summary{display:list-item;list-style-position:inside;cursor:pointer;color:#44687d;font-size:12px;font-weight:800;outline-offset:3px}
+.office-month-detail-list{margin-top:8px;display:grid}
+.office-month-transaction{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px dashed #e9edf0;padding:10px 3px}
+.office-month-transaction:last-child{border:0}
+.office-month-transaction>div{min-width:0}
+.office-month-transaction b{font-size:12px;overflow-wrap:anywhere}
+.office-month-transaction small{display:block;line-height:1.7;font-size:10px;margin-top:4px;overflow-wrap:anywhere}
+.office-month-transaction>strong{white-space:nowrap;color:#217a5f;font-size:12px}
+.office-reports-empty{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:12px;padding:40px 18px;color:var(--muted)}
+.office-reports-empty h3{margin:0;color:var(--navy);font-size:16px}
+.office-reports-empty p{font-size:12px;line-height:1.7;margin:0}
+.office-pdf-month{break-inside:avoid-page;margin-bottom:20px}
+.office-pdf-month h3{break-after:avoid;font-size:14px}
+.office-supervision-document .doc-kpis{grid-template-columns:repeat(2,1fr)}
+@media(min-width:880px){.office-summary-grid{grid-template-columns:minmax(0,2.1fr) minmax(0,1fr) minmax(0,1fr)}.office-summary-grid>.office-summary-primary{grid-column:auto}.office-summary-grid>div{justify-content:center;min-height:120px}}
+@media(max-width:520px){
+ .office-reports-filter .form-field,.office-reports-filter .btn{max-width:none;width:100%;flex-basis:100%}
+ .office-month-panel{padding:13px}
+ .office-month-header{align-items:flex-start}
+ .office-month-amount{text-align:right;width:100%;padding-inline-start:54px}
+ .office-month-client>strong{white-space:normal;text-align:left;flex-shrink:0}
+}
+@media(max-width:779px){.bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr))}.bottom-nav button{min-width:0;font-size:9px}.bottom-nav button span{line-height:1.2;text-align:center;max-width:100%;white-space:normal;overflow-wrap:anywhere}.bottom-nav button svg{width:19px;height:19px}}
+@media(max-width:360px){.bottom-nav button{font-size:8px}.bottom-nav button svg{width:17px;height:17px}}
