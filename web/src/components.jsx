@@ -125,7 +125,7 @@ function PinGate({ engineers, statuses, onVerify, onSetup, onLogout, busy }) {
     if(!hasPin&&pin!==confirmPin){setError('الرقمان مش متطابقين');return;}
     try{if(!hasPin){await onSetup(selected,pin);setPin('');setConfirmPin('');setError('اتحفظ الـPIN. اكتب الرقم مرة تانية للدخول.');}else{await onVerify(selected,pin);setPin('');}}
     catch(err){setError(err.message||'تعذر التحقق من الرقم');}};
-  return <div className="gate-shell"><div className="gate-card"><Logo size="small"/><span className="pill"><ShieldCheck size={15}/> حماية إضافية</span><h1>مين المهندس اللي داخل؟</h1><p className="muted">اختار اسمك ثم أدخل رقم الـ PIN الخاص بيك</p>
+  return <div className="gate-shell"><div className="gate-card"><Logo size="small"/><h1>مين المهندس اللي داخل؟</h1><p className="muted">اختار اسمك ثم أدخل رقم الـ PIN الخاص بيك</p>
     <div className="engineer-choices">{engineers.filter(x=>x.active).map(e=><button type="button" key={e.id} className={`engineer-option ${selected===e.id?'selected':''}`} onClick={()=>{setSelected(e.id);setPin('');setConfirmPin('');setError('')}}><span className="engineer-avatar"><UserRound size={20}/></span><span>{e.display_name}</span>{selected===e.id?<Check size={17}/>:<ChevronLeft size={16}/>}</button>)}</div>
     {!engineers.length&&<Empty message="بنحمّل قائمة المهندسين، اتأكد من اتصال الإنترنت" Icon={RefreshCw}/>}
     {current&&<form className="pin-form" onSubmit={submit}><h3>{hasPin?'أدخل PIN المهندس':'إعداد PIN لأول مرة'}</h3>{!hasPin&&<p className="helper">حدد رقم جديد مكوّن من 4 أرقام، مش هيتعرض تاني.</p>}
