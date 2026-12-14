@@ -11,7 +11,8 @@
     "test:portal": "node --test src/client-portal-code.test.js",
     "test:office-reports": "node --test src/office-reports.test.js",
     "postbuild": "node scripts/build-pwa.mjs",
-    "test:pwa": "node --test src/pwa.test.js"
+    "test:pwa": "node --test src/pwa.test.js",
+    "test:sync": "node --test src/sync-safety.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.57.0",
