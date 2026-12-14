@@ -10,7 +10,7 @@ import {
 import {
   all, dateAr, formatMoney, hydrateTransactions, isoToday, makeClient, makeTransaction,
   parseCents, pendingCount, removeTransaction, updateTransaction, updateClientSupervision, updateClientDetails, updateClientProgress, officeEmail,
-  officeUsername, supabase, sync, wipe, configured, setActiveUser,
+  officeUsername, supabase, sync, wipe, configured, setActiveUser, resolveSyncConflict,
   getPinStatuses, setEngineerPin, verifyEngineerPin
 } from './data';
 import { exportExcel, exportPdf, groupExpenses, groupDeposits, reportMetrics } from './export';
@@ -19,6 +19,8 @@ import { OFFICE_LOGO_BUCKET, OFFICE_LOGO_PATH, announceOfficeLogoChange } from '
 import { projectProgressPlan, projectProgressSummary } from './progress';
 import { ClientPortal, ClientPortalAccess, BulkClientPortalCodes } from './client-portal';
 import { OfficeReports } from './office-reports-view';
+import { PwaInstallControl, OfflineQueueBanner, SyncConflicts } from './pwa-ui';
+import { registerPwaServiceWorker } from './pwa';
 import './style.css';
 
 const methods = { cash:'نقدي', instapay:'InstaPay', vodafone_cash:'Vodafone Cash' };
@@ -46,6 +48,7 @@ function App() {
   const [from,setFrom]=useState(''),[to,setTo]=useState(''),[busy,setBusy]=useState(false),[pinBusy,setPinBusy]=useState(false);
   const [error,setError]=useState(''),[online,setOnline]=useState(navigator.onLine),[pending,setPending]=useState(0),[lastSync,setLastSync]=useState('');
   const [sidebarOpen,setSidebarOpen]=useState(false),[exporting,setExporting]=useState(false);
+  const [syncConflicts,setSyncConflicts]=useState([]);
   const [logoUploading,setLogoUploading]=useState(false),[logoMessage,setLogoMessage]=useState('');
   const notify=message=>setError(message);
   const loadEngineers=useCallback(async()=>{
@@ -57,7 +60,16 @@ function App() {
   },[]);
   const doSync=useCallback(async()=>{
     if(!supabase||!navigator.onLine)return;
-    setBusy(true);try{await sync();await refresh();setLastSync(new Date().toLocaleString('ar-EG'));setError('');}catch(e){notify(e.message);}finally{setBusy(false);}
+    setBusy(true);
+    try{
+      const result=await sync();
+      await refresh();
+      setLastSync(new Date().toLocaleString('ar-EG'));
+      setSyncConflicts(result.conflicts||[]);
+      if(result.conflicts?.length)setError(`فيه ${result.conflicts.length} تعديل محتاج مراجعة قبل المزامنة.`);
+      else setError('');
+    }catch(e){notify(e.message);}
+    finally{setBusy(false);}
   },[refresh]);
   useEffect(()=>{
     if(!supabase){setSession(null);return;}
@@ -151,6 +163,20 @@ function App() {
     if(!navigator.onLine)throw new Error('إعداد الـPIN يحتاج إنترنت');
     await setEngineerPin(engineerId,pin);await loadEngineers();
   }finally{setPinBusy(false);}}
+  async function onResolveSyncConflict(conflict,choice){
+    const message=choice==='remote'
+      ?'اعتماد نسخة السيرفر هيلغي التعديل غير المتزامن الموجود على الجهاز لهذه المعاملة. متأكد؟'
+      :'اعتماد نسخة الجهاز هيستبدل التعديل الموجود على السيرفر إذا لم يتغير منذ المراجعة. متأكد؟';
+    if(!window.confirm(message))return;
+    setBusy(true);
+    try{
+      await resolveSyncConflict(conflict,choice);
+      await refresh();
+      setSyncConflicts(previous=>previous.filter(item=>!(item.table===conflict.table&&item.id===conflict.id)));
+      if(choice==='local')await doSync();
+    }catch(e){notify(e.message);}
+    finally{setBusy(false);}
+  }
   async function signOut(){const n=await pendingCount().catch(()=>0);if(n){alert(`فيه ${n} عملية لسه مش متزامنة. زامن الأول`);return;}if(!window.confirm('تسجيل خروج من حساب المكتب؟'))return;await wipe();await supabase.auth.signOut();setEngineer(null);}
   async function saveClient(d){if(!d.name.trim())return;try{
     if(clients.some(c=>c.active&&c.name.toLowerCase()===d.name.trim().toLowerCase())&&!window.confirm('فيه عميل بنفس الاسم. تضيفه؟'))return;
@@ -248,7 +274,9 @@ function App() {
     <aside className={`sidebar ${sidebarOpen?'open':''}`}><div className="sidebar-brand"><Logo size="sidebar"/><div><b>AE FINANCE</b><small>Design Studio</small></div></div><nav aria-label="التنقل الرئيسي">{tabs.map(({label,Icon},i)=><button key={i} title={label} className={`nav-item ${tab===i?'active':''}`} onClick={()=>{setTab(i);setSelectedClient(null);setSidebarOpen(false);}}><Icon size={20}/>{label}</button>)}</nav><div className="sidebar-bottom"><div className="engineer-pill"><UserRound size={18}/><span><strong>{engineer.display_name}</strong><small>حساب المكتب</small></span></div><button className="side-signout" onClick={()=>{setEngineer(null);setSelectedClient(null);}}><KeyRound size={18}/> قفل دخول المهندس</button></div></aside>
     <div className="workarea"><header className="app-header"><div className="header-main"><IconButton title="القائمة" onClick={()=>setSidebarOpen(o=>!o)}><Menu size={21}/></IconButton><Logo size="header"/><div><small>AE FINANCE / WORKSPACE</small><h1>{selectedClient?'تفاصيل العميل':titles[tab]}</h1></div></div><div className="header-actions"><span className={`network-pill ${online?'online':'offline'}`} title={online?'متصل بالإنترنت':'لا يوجد اتصال'}>{online?<Cloud size={15}/>:<CloudOff size={15}/>}<span>{online?'متصل':'أوفلاين'}</span></span><IconButton title="مزامنة البيانات" onClick={doSync} disabled={busy}><RefreshCw className={busy?'spin':''} size={19}/></IconButton><span className="header-avatar" title={engineer.display_name}><UserRound size={18}/></span></div></header>
     {error&&<div className="app-alert"><AlertCircle size={17}/><span>{error}</span><IconButton title="إغلاق التنبيه" onClick={()=>setError('')}><X size={16}/></IconButton></div>}
+    <OfflineQueueBanner online={online} pending={pending} onSync={doSync} busy={busy}/>
     <main className="main-content">
+      <SyncConflicts conflicts={syncConflicts} busy={busy} onResolve={onResolveSyncConflict}/>
       {selectedClient&&activeClient?<><div className="section-heading"><button className="backlink" onClick={()=>setSelectedClient(null)}><ArrowRight size={17}/> العملاء</button><div className="client-heading-info">
         <h2>{activeClient.name}</h2>
         <p>{activeClient.project_name||'حساب العميل'}</p>
@@ -326,7 +354,7 @@ function App() {
         <section className="panel report-panel"><div className="panel-head"><h3>{{expenses:'المصروفات حسب البند — خامات ومصنعية',deposits:'الإيداعات حسب الطريقة',clients:'الملخص حسب العميل',supervision:'معاملات نسبة الإشراف',transactions:'جميع المعاملات'}[reportView]}</h3></div>
           {reportView==='expenses'?<ExpenseBreakdown groups={expenseGroups}/>:reportView==='deposits'?<ChartRows rows={depositGroups}/>:reportView==='clients'?<div className="client-report-list">{customerBalances.map(c=>{const r=filteredReport.filter(t=>t.client_id===c.id),m=reportMetrics(r);return r.length?<div key={c.id}><span>{c.name}</span><b dir="ltr">{formatMoney(m.dep-m.exp-m.sup)}</b></div>:null})}</div>:txnList(reportView==='supervision'?filteredReport.filter(t=>t.transaction_type==='supervision'):filteredReport)}
         </section><div className="export-row"><Button onClick={()=>downloadReport('xlsx')} disabled={exporting||!filteredReport.length}><FileSpreadsheet size={19}/> {exporting?'بنجّهز التقرير...':'تحميل Excel'}</Button><Button variant="outline" onClick={()=>downloadReport('pdf')} disabled={exporting||!filteredReport.length}><FileText size={19}/> تصدير PDF</Button></div>
-      </>:tab===4?<OfficeReports rows={rows}/>:<><div className="section-heading"><div><h2>الإعدادات</h2><p>الهوية وبيانات المكتب والمزامنة</p></div></div><AccountSettings session={session}/><div className="settings-stack"><label className="setting-item" title="رفع لوجو جديد"><span className="setting-icon"><ImageIcon size={21}/></span><span className="setting-copy"><b>لوجو وهوية المكتب</b><small>{logoUploading?'بنحفظ اللوجو...':'اختار صورة PNG أو JPG أو WEBP (حد أقصى 3MB)'}</small></span><Logo size="mini"/><input type="file" accept="image/png,image/jpeg,image/webp" disabled={logoUploading} hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';uploadLogo(file);}}/><ChevronLeft size={17}/></label>{logoMessage&&<p className="setting-feedback" role="status">{logoMessage}</p>}
+      </>:tab===4?<OfficeReports rows={rows}/>:<><div className="section-heading"><div><h2>الإعدادات</h2><p>الهوية وبيانات المكتب والمزامنة</p></div></div><AccountSettings session={session}/><div className="settings-stack"><PwaInstallControl/><label className="setting-item" title="رفع لوجو جديد"><span className="setting-icon"><ImageIcon size={21}/></span><span className="setting-copy"><b>لوجو وهوية المكتب</b><small>{logoUploading?'بنحفظ اللوجو...':'اختار صورة PNG أو JPG أو WEBP (حد أقصى 3MB)'}</small></span><Logo size="mini"/><input type="file" accept="image/png,image/jpeg,image/webp" disabled={logoUploading} hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';uploadLogo(file);}}/><ChevronLeft size={17}/></label>{logoMessage&&<p className="setting-feedback" role="status">{logoMessage}</p>}
         <button className="setting-item" onClick={()=>setModal({type:'manage',table:'engineers'})}><span className="setting-icon"><Users size={21}/></span><span className="setting-copy"><b>إدارة المهندسين</b><small>إضافة وتفعيل أو إيقاف</small></span><ChevronLeft size={17}/></button>
         <button className="setting-item" onClick={()=>setModal({type:'manage',table:'expense_categories'})}><span className="setting-icon"><Tags size={21}/></span><span className="setting-copy"><b>بنود المصروفات</b><small>تعديل حالة البنود وإضافة الجديد</small></span><ChevronLeft size={17}/></button>
         <button className="setting-item" onClick={doSync}><span className="setting-icon"><RefreshCw size={21}/></span><span className="setting-copy"><b>المزامنة والنسخ الاحتياطي</b><small>{online?'متصل':'غير متصل'} • {pending} معلّقة {lastSync&&`• آخر مزامنة ${lastSync}`}</small></span><ChevronLeft size={17}/></button>
@@ -348,4 +376,5 @@ function App() {
     <div className="print-container" id="print-report"><ReportDocument rows={filteredReport} clients={clients} clientLabel={clientLabel} from={from} to={to}/></div>
   </div>;
 }
+registerPwaServiceWorker();
 createRoot(document.getElementById('root')).render(<App/>);
