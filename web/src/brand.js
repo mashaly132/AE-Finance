@@ -23,17 +23,12 @@ export function cachedOfficeLogo() {
   return logoAsset;
 }
 
-function updateFavicon(src) {
-  if (typeof document === 'undefined' || !src) return;
-  let icon = document.querySelector('link[rel="icon"]');
-  if (!icon) {
-    icon = document.createElement('link');
-    icon.rel = 'icon';
-    document.head.appendChild(icon);
-  }
-  icon.href = src;
-  icon.type = src.startsWith('data:image/jpeg') ? 'image/jpeg' :
-    src.startsWith('data:image/webp') ? 'image/webp' : 'image/png';
+// The PWA icon is approved separately from the configurable office logo.
+// Changing the office logo must not overwrite the browser/app icon.
+function updateFavicon() {
+  if(typeof document==='undefined')return;
+  const icon=document.querySelector('link[rel="icon"]');
+  if(icon){icon.href='/icons/favicon-64.png';icon.type='image/png';}
 }
 
 const blobToDataUrl = blob => new Promise((resolve, reject) => {
