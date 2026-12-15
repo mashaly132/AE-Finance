@@ -626,3 +626,82 @@
   .sidebar .desktop-nav .desktop-nav-icon{transition:none!important}
   .sidebar .desktop-nav .nav-item.active .desktop-nav-icon{animation:none!important;transform:none!important}
 }
+
+
+/* AE-FINANCE-FIXED-DESKTOP-SIDEBAR
+   Keep the office sidebar exactly the same size on customer lists,
+   customer details, reports and every other page. */
+@media(min-width:780px){
+  html{scrollbar-gutter:stable}
+  .shell{
+    --desktop-sidebar-width:238px;
+    min-width:0;
+  }
+  .shell>.sidebar{
+    width:var(--desktop-sidebar-width);
+    min-width:var(--desktop-sidebar-width);
+    max-width:var(--desktop-sidebar-width);
+    flex:0 0 var(--desktop-sidebar-width);
+    box-sizing:border-box;
+    height:100dvh;
+    max-height:100dvh;
+    overflow:hidden;
+  }
+  .shell>.sidebar .sidebar-brand{
+    flex:0 0 auto;
+    min-width:0;
+    width:100%;
+  }
+  .shell>.sidebar .desktop-nav{
+    width:100%;
+    max-width:100%;
+    flex:0 1 auto;
+    min-height:0;
+    overflow-y:auto;
+    overflow-x:hidden;
+    scrollbar-width:thin;
+    scrollbar-color:rgba(184,149,98,.45) transparent;
+  }
+  .shell>.sidebar .desktop-nav .nav-item{
+    box-sizing:border-box;
+    width:100%;
+    min-width:0;
+    height:var(--desktop-nav-row);
+    min-height:var(--desktop-nav-row);
+    max-height:var(--desktop-nav-row);
+    flex:0 0 var(--desktop-nav-row);
+    font-size:14px;
+  }
+  .shell>.sidebar .desktop-nav .desktop-nav-icon{
+    width:37px;
+    min-width:37px;
+    max-width:37px;
+    height:37px;
+    min-height:37px;
+    max-height:37px;
+    flex:0 0 37px;
+  }
+  .shell>.sidebar .desktop-nav .desktop-nav-label{
+    min-width:0;
+    flex:1;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .shell>.sidebar .sidebar-bottom{
+    width:100%;
+    min-width:0;
+    flex:0 0 auto;
+    margin-top:auto;
+  }
+  .shell>.workarea{
+    width:calc(100% - var(--desktop-sidebar-width));
+    max-width:calc(100% - var(--desktop-sidebar-width));
+    min-width:0;
+    margin-right:var(--desktop-sidebar-width);
+  }
+  .shell>.workarea .main-content{
+    width:100%;
+    min-width:0;
+  }
+}
