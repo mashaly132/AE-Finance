@@ -46,3 +46,16 @@ test('desktop motion respects reduced motion and does not change mobile navigati
   assert.match(css,/\.sidebar \.desktop-nav \.nav-item\.active \.desktop-nav-icon\{animation:none!important/);
   assert.match(css,/\.bottom-nav\[data-active="5"\]::before/);
 });
+
+
+test('desktop sidebar remains fixed at 238px on every page including customers',async()=>{
+  const css=await read('./style.css');
+  assert.match(css,/AE-FINANCE-FIXED-DESKTOP-SIDEBAR/);
+  assert.match(css,/--desktop-sidebar-width:238px/);
+  assert.match(css,/\.shell>\.sidebar\{[\s\S]*?min-width:var\(--desktop-sidebar-width\)/);
+  assert.match(css,/\.shell>\.sidebar\{[\s\S]*?max-width:var\(--desktop-sidebar-width\)/);
+  assert.match(css,/\.shell>\.workarea\{[\s\S]*?margin-right:var\(--desktop-sidebar-width\)/);
+  assert.match(css,/html\{scrollbar-gutter:stable\}/);
+  assert.match(css,/\.shell>\.sidebar \.desktop-nav \.nav-item\{[\s\S]*?min-height:var\(--desktop-nav-row\)/);
+  assert.match(css,/\.shell>\.sidebar \.desktop-nav \.desktop-nav-icon\{[\s\S]*?flex:0 0 37px/);
+});
