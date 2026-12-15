@@ -24,3 +24,25 @@ test('animation avoids PDF print transforms and respects reduced motion',async()
   assert.match(css,/@media print\{\s*\.page-entry/);
   assert.match(css,/\.page-entry>:not\(\.print-container\)/);
 });
+
+test('desktop navigation has a shared sliding highlight, animated icon and six positions',async()=>{
+  const jsx=await read('./main.jsx');
+  const css=await read('./style.css');
+  assert.match(jsx,/className="desktop-nav" aria-label="التنقل الرئيسي" data-active=\{tab\}/);
+  assert.match(jsx,/className="desktop-nav-icon" aria-hidden="true"/);
+  assert.match(jsx,/className="desktop-nav-label"/);
+  assert.match(css,/AE-FINANCE-DESKTOP-NAV-MOTION/);
+  assert.match(css,/\.sidebar \.desktop-nav::before/);
+  assert.match(css,/\.sidebar \.desktop-nav::after/);
+  assert.match(css,/aeDesktopNavIconPop/);
+  assert.match(css,/--desktop-nav-row:54px/);
+  assert.match(css,/--desktop-nav-gap:8px/);
+  for(let i=0;i<6;i++)assert.ok(css.includes(`data-active="${i}"]{--desktop-nav-index:${i}`));
+});
+test('desktop motion respects reduced motion and does not change mobile navigation',async()=>{
+  const css=await read('./style.css');
+  assert.match(css,/@media\(min-width:780px\)\{\s*\.sidebar \.desktop-nav/);
+  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\s*\.sidebar \.desktop-nav::before/);
+  assert.match(css,/\.sidebar \.desktop-nav \.nav-item\.active \.desktop-nav-icon\{animation:none!important/);
+  assert.match(css,/\.bottom-nav\[data-active="5"\]::before/);
+});
