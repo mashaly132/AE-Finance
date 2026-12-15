@@ -541,3 +541,88 @@
 @media print{
   .page-entry,.page-entry>*,.page-entry .report-subview-enter{animation:none!important;filter:none!important;transform:none!important;opacity:1!important}
 }
+
+
+/* AE-FINANCE-DESKTOP-NAV-MOTION — shared visual language with the mobile nav. */
+@keyframes aeDesktopNavIconPop{
+  0%{transform:translateX(5px) scale(.82)}
+  62%{transform:translateX(-5px) scale(1.15)}
+  100%{transform:translateX(-2px) scale(1.045)}
+}
+@media(min-width:780px){
+  .sidebar .desktop-nav{
+    --desktop-nav-index:0;
+    --desktop-nav-row:54px;
+    --desktop-nav-gap:8px;
+    position:relative;isolation:isolate;
+    display:grid;grid-auto-rows:var(--desktop-nav-row);
+    gap:var(--desktop-nav-gap);
+    min-width:0;
+  }
+  .sidebar .desktop-nav[data-active="0"]{--desktop-nav-index:0}
+  .sidebar .desktop-nav[data-active="1"]{--desktop-nav-index:1}
+  .sidebar .desktop-nav[data-active="2"]{--desktop-nav-index:2}
+  .sidebar .desktop-nav[data-active="3"]{--desktop-nav-index:3}
+  .sidebar .desktop-nav[data-active="4"]{--desktop-nav-index:4}
+  .sidebar .desktop-nav[data-active="5"]{--desktop-nav-index:5}
+  .sidebar .desktop-nav::after{
+    content:"";position:absolute;z-index:0;pointer-events:none;
+    top:0;right:0;left:0;height:var(--desktop-nav-row);
+    border-radius:13px;
+    background:linear-gradient(100deg,rgba(184,149,98,.23),rgba(184,149,98,.09));
+    border:1px solid rgba(217,187,136,.2);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
+    transform:translate3d(0,calc(var(--desktop-nav-index) * (var(--desktop-nav-row) + var(--desktop-nav-gap))),0);
+    transition:transform .43s cubic-bezier(.22,.85,.22,1);
+  }
+  .sidebar .desktop-nav::before{
+    content:"";position:absolute;z-index:2;pointer-events:none;
+    width:4px;height:32px;top:11px;right:0;border-radius:6px;
+    background:linear-gradient(180deg,#f5dfae,#b89562,#e0c38c);
+    box-shadow:0 0 15px rgba(210,172,109,.46);
+    transform:translate3d(0,calc(var(--desktop-nav-index) * (var(--desktop-nav-row) + var(--desktop-nav-gap))),0);
+    transition:transform .43s cubic-bezier(.22,.85,.22,1);
+  }
+  .sidebar .desktop-nav .nav-item{
+    position:relative;z-index:1;
+    min-height:54px;max-height:54px;
+    padding:8px 10px;gap:11px;
+    background:transparent;
+    transition:color .28s ease,background-color .2s ease,transform .28s ease;
+  }
+  .sidebar .desktop-nav .nav-item.active{background:transparent;color:#fff}
+  .sidebar .desktop-nav .nav-item.active::before{display:none}
+  .sidebar .desktop-nav .desktop-nav-icon{
+    width:37px;height:37px;flex:0 0 37px;
+    display:grid;place-items:center;border-radius:11px;
+    background:rgba(255,255,255,.045);color:#a4b9c3;
+    transition:background .29s ease,box-shadow .29s ease,color .29s ease,transform .32s cubic-bezier(.22,.85,.22,1);
+  }
+  .sidebar .desktop-nav .desktop-nav-icon svg{transition:color .2s ease;transform:none}
+  .sidebar .desktop-nav .nav-item.active .desktop-nav-icon{
+    color:#ffe0a6;
+    background:linear-gradient(145deg,#335669,#1b3a49);
+    border:1px solid rgba(231,196,137,.28);
+    box-shadow:0 6px 14px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.1);
+    animation:aeDesktopNavIconPop .44s cubic-bezier(.22,.85,.22,1) both;
+  }
+  .sidebar .desktop-nav .nav-item.active .desktop-nav-icon svg{color:#ffe0a6;transform:none}
+  .sidebar .desktop-nav .desktop-nav-label{
+    min-width:0;line-height:1.4;
+    transition:color .25s ease,transform .32s cubic-bezier(.22,.85,.22,1);
+  }
+  .sidebar .desktop-nav .nav-item.active .desktop-nav-label{color:#fff;transform:translateX(-2px);font-weight:800}
+  @media(hover:hover){
+    .sidebar .desktop-nav .nav-item:not(.active):hover{background:rgba(255,255,255,.045)}
+    .sidebar .desktop-nav .nav-item:not(.active):hover .desktop-nav-icon{
+      color:#f1d6a4;background:rgba(184,149,98,.13);transform:translateX(-3px) scale(1.06);
+    }
+    .sidebar .desktop-nav .nav-item:not(.active):hover .desktop-nav-icon svg{transform:none}
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .sidebar .desktop-nav::before,.sidebar .desktop-nav::after,
+  .sidebar .desktop-nav .nav-item,.sidebar .desktop-nav .desktop-nav-label,
+  .sidebar .desktop-nav .desktop-nav-icon{transition:none!important}
+  .sidebar .desktop-nav .nav-item.active .desktop-nav-icon{animation:none!important;transform:none!important}
+}
