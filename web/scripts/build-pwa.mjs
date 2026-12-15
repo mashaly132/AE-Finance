@@ -89,7 +89,7 @@ function iconPng(size,maskable=false){
   const rows=Buffer.alloc(size*(1+size*4));
   // Android's adaptive launcher may clip outside a central safe circle.
   // Inset the approved full icon for that variant without altering the art.
-  const inset=maskable?.12:0,scale=1-2*inset;
+  const inset=maskable ? 0.12 : 0,scale=1-2*inset;
   for(let y=0;y<size;y++){
     const row=y*(1+size*4);rows[row]=0;
     for(let x=0;x<size;x++){
