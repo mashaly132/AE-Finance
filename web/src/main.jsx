@@ -273,7 +273,15 @@ function App() {
   // Restart reveal animations on navigation only, never on data refresh.
   const pageViewKey=selectedClient&&activeClient?`client-${selectedClient.id}`:`section-${tab}`;
   return <div className="shell">
-    <aside className={`sidebar ${sidebarOpen?'open':''}`}><div className="sidebar-brand"><Logo size="sidebar"/><div><b>AE FINANCE</b><small>Design Studio</small></div></div><nav aria-label="التنقل الرئيسي">{tabs.map(({label,Icon},i)=><button key={i} title={label} className={`nav-item ${tab===i?'active':''}`} aria-current={tab===i&&!selectedClient?'page':undefined} onClick={()=>{setTab(i);setSelectedClient(null);setSidebarOpen(false);}}><Icon size={20}/>{label}</button>)}</nav><div className="sidebar-bottom"><div className="engineer-pill"><UserRound size={18}/><span><strong>{engineer.display_name}</strong><small>حساب المكتب</small></span></div><button className="side-signout" onClick={()=>{setEngineer(null);setSelectedClient(null);}}><KeyRound size={18}/> قفل دخول المهندس</button></div></aside>
+    <aside className={`sidebar ${sidebarOpen?'open':''}`}><div className="sidebar-brand"><Logo size="sidebar"/><div><b>AE FINANCE</b><small>Design Studio</small></div></div><nav className="desktop-nav" aria-label="التنقل الرئيسي" data-active={tab}>
+      {tabs.map(({label,Icon},i)=><button key={label} type="button" title={label}
+        className={`nav-item ${tab===i?'active':''}`}
+        aria-current={tab===i&&!selectedClient?'page':undefined}
+        onClick={()=>{setTab(i);setSelectedClient(null);setSidebarOpen(false);}}>
+        <span className="desktop-nav-icon" aria-hidden="true"><Icon size={20}/></span>
+        <span className="desktop-nav-label">{label}</span>
+      </button>)}
+    </nav><div className="sidebar-bottom"><div className="engineer-pill"><UserRound size={18}/><span><strong>{engineer.display_name}</strong><small>حساب المكتب</small></span></div><button className="side-signout" onClick={()=>{setEngineer(null);setSelectedClient(null);}}><KeyRound size={18}/> قفل دخول المهندس</button></div></aside>
     <div className="workarea"><header className="app-header"><div className="header-main"><IconButton title="القائمة" onClick={()=>setSidebarOpen(o=>!o)}><Menu size={21}/></IconButton><Logo size="header"/><div><small>AE FINANCE / WORKSPACE</small><h1>{selectedClient?'تفاصيل العميل':titles[tab]}</h1></div></div><div className="header-actions"><span className={`network-pill ${online?'online':'offline'}`} title={online?'متصل بالإنترنت':'لا يوجد اتصال'}>{online?<Cloud size={15}/>:<CloudOff size={15}/>}<span>{online?'متصل':'أوفلاين'}</span></span><IconButton title="مزامنة البيانات" onClick={doSync} disabled={busy}><RefreshCw className={busy?'spin':''} size={19}/></IconButton><span className="header-avatar" title={engineer.display_name}><UserRound size={18}/></span></div></header>
     {error&&<div className="app-alert"><AlertCircle size={17}/><span>{error}</span><IconButton title="إغلاق التنبيه" onClick={()=>setError('')}><X size={16}/></IconButton></div>}
     <OfflineQueueBanner online={online} pending={pending} onSync={doSync} busy={busy}/>
