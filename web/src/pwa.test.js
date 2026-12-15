@@ -7,7 +7,8 @@ test('manifest has real 192 and 512 icons and standalone display',async()=>{
   assert.equal(manifest.display,'standalone');
   assert.equal(manifest.scope,'/');
   assert.equal(manifest.lang,'ar');
-  assert.deepEqual(manifest.icons.map(icon=>icon.sizes),['192x192','512x512']);
+  assert.deepEqual(manifest.icons.map(icon=>icon.sizes),['192x192','512x512','512x512']);
+  assert.ok(manifest.icons.some(icon=>icon.purpose==='maskable'));
 });
 test('postbuild generated PNG icons with correct dimensions',async()=>{
   for(const size of [192,512]){
@@ -17,6 +18,10 @@ test('postbuild generated PNG icons with correct dimensions',async()=>{
     assert.equal(png.readUInt32BE(20),size);
     assert.ok(png.length>1000);
   }
+  const favicon=await read('../dist/icons/favicon-64.png');
+  assert.equal(favicon.readUInt32BE(16),64);
+  const maskable=await read('../dist/icons/icon-maskable-512.png');
+  assert.equal(maskable.readUInt32BE(16),512);
 });
 test('precache is deployment-versioned and includes entry JS and CSS',async()=>{
   const sw=(await read('../dist/sw.js')).toString();
