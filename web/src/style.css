@@ -424,3 +424,120 @@
 .sync-conflict-actions button{display:flex;align-items:center;gap:6px;border:1px solid #d9dfdf;background:#f8fafb;border-radius:9px;padding:10px;font-size:11px;font-weight:750;color:#243f4d}
 .sync-conflict-actions button:disabled{opacity:.55}
 @media(min-width:780px){.pwa-queue-banner{margin:13px 32px 0}}
+
+
+/* AE-FINANCE-PAGE-MOTION — gentle, accessible page entrance and app navigation. */
+@keyframes aePageEnter{
+  from{opacity:.48;transform:translate3d(0,11px,0);filter:blur(2px)}
+  to{opacity:1;transform:translate3d(0,0,0);filter:blur(0)}
+}
+@keyframes aeRevealItem{
+  from{opacity:0;transform:translate3d(0,15px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+@keyframes aeNavIconPop{
+  0%{transform:translateY(2px) scale(.78)}
+  64%{transform:translateY(-5px) scale(1.13)}
+  100%{transform:translateY(-3px) scale(1)}
+}
+@keyframes aeNavGlow{
+  from{opacity:0;transform:translateY(5px) scale(.7)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+.page-entry{min-width:0;animation:aePageEnter .34s cubic-bezier(.2,.75,.25,1) both}
+.page-entry>:not(.print-container){animation:aeRevealItem .42s cubic-bezier(.2,.78,.22,1) both}
+.page-entry>:nth-child(1){animation-delay:20ms}
+.page-entry>:nth-child(2){animation-delay:65ms}
+.page-entry>:nth-child(3){animation-delay:110ms}
+.page-entry>:nth-child(4){animation-delay:155ms}
+.page-entry>:nth-child(5){animation-delay:195ms}
+.page-entry>:nth-child(n+6){animation-delay:225ms}
+.page-entry .report-subview-enter{animation:aePageEnter .28s ease-out both}
+.page-entry .customer-grid>.customer-card{animation:aeRevealItem .39s cubic-bezier(.2,.78,.2,1) both}
+.page-entry .customer-grid>.customer-card:nth-child(1){animation-delay:105ms}
+.page-entry .customer-grid>.customer-card:nth-child(2){animation-delay:145ms}
+.page-entry .customer-grid>.customer-card:nth-child(3){animation-delay:185ms}
+.page-entry .customer-grid>.customer-card:nth-child(4){animation-delay:225ms}
+.page-entry .customer-grid>.customer-card:nth-child(n+5){animation-delay:265ms}
+.page-entry .office-month-list>.office-month-panel{animation:aeRevealItem .4s ease-out both}
+.page-entry .office-month-list>.office-month-panel:nth-child(1){animation-delay:100ms}
+.page-entry .office-month-list>.office-month-panel:nth-child(2){animation-delay:145ms}
+.page-entry .office-month-list>.office-month-panel:nth-child(n+3){animation-delay:190ms}
+.auth-panel,.gate-card,.portal-login-panel{animation:aePageEnter .42s cubic-bezier(.2,.75,.25,1) both}
+.auth-panel>h1,.gate-card>h1,.portal-login-panel>h1{animation:aeRevealItem .45s .07s both}
+.auth-panel>form,.gate-card>form,.portal-login-panel>form{animation:aeRevealItem .45s .12s both}
+.sidebar .nav-item{transition:background-color .23s ease,color .23s ease,transform .23s ease}
+.sidebar .nav-item svg{transition:transform .28s cubic-bezier(.2,.8,.3,1),color .2s ease}
+.sidebar .nav-item.active svg{color:#e8c891;transform:scale(1.11)}
+@media(hover:hover){.sidebar .nav-item:not(.active):hover svg{transform:translateX(-3px) scale(1.05)}}
+.bottom-nav{isolation:isolate;--nav-ease:cubic-bezier(.22,.85,.22,1)}
+.bottom-nav::before{
+  content:"";position:absolute;z-index:2;pointer-events:none;
+  top:0;width:calc(16.666667% - 18px);height:3px;
+  right:9px;border-radius:0 0 6px 6px;
+  background:linear-gradient(90deg,#9d7240,#e0c38c,#9d7240);
+  box-shadow:0 3px 12px rgba(184,149,98,.42);
+  transition:right .38s var(--nav-ease),width .38s var(--nav-ease);
+}
+.bottom-nav[data-active="0"]::before{right:9px}
+.bottom-nav[data-active="1"]::before{right:calc(16.666667% + 9px)}
+.bottom-nav[data-active="2"]::before{right:calc(33.333333% + 9px)}
+.bottom-nav[data-active="3"]::before{right:calc(50% + 9px)}
+.bottom-nav[data-active="4"]::before{right:calc(66.666667% + 9px)}
+.bottom-nav[data-active="5"]::before{right:calc(83.333333% + 9px)}
+.bottom-nav button.selected::before{display:none}
+.bottom-nav button{isolation:isolate;min-width:0;transition:color .3s ease}
+.bottom-nav .bottom-nav-icon{
+  width:38px;height:34px;flex:0 0 34px;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:12px;
+  background:transparent;color:#8294a0;
+  transition:background .3s ease,color .3s ease,box-shadow .32s ease,transform .35s var(--nav-ease);
+}
+.bottom-nav button .bottom-nav-label{
+  display:block;text-align:center;line-height:1.25;
+  font-size:inherit;transition:color .28s ease,font-weight .28s ease;
+}
+.bottom-nav button.selected .bottom-nav-icon{
+  color:#e5c58c;
+  background:linear-gradient(145deg,#173749,#285366);
+  box-shadow:0 5px 13px rgba(20,45,59,.2),inset 0 1px 0 rgba(255,255,255,.16);
+  transform:translateY(-3px) scale(1);
+  animation:aeNavIconPop .42s var(--nav-ease) both;
+}
+.bottom-nav button.selected .bottom-nav-label{font-weight:850;color:#142d3b}
+.bottom-nav button.selected::after{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  top:5px;left:16%;right:16%;height:47px;
+  background:radial-gradient(ellipse at center,rgba(184,149,98,.13),transparent 72%);
+  animation:aeNavGlow .4s ease-out both;
+}
+.bottom-nav button:active .bottom-nav-icon{transform:translateY(0) scale(.88)}
+@media(hover:hover){
+  .bottom-nav button:not(.selected):hover .bottom-nav-icon{
+    background:#edf2f4;color:#355c6b;transform:translateY(-2px)
+  }
+}
+@media(max-width:779px){
+  .bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr));padding:6px 4px calc(7px + env(safe-area-inset-bottom));
+    min-height:calc(78px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .bottom-nav button{gap:3px;padding:4px 1px 2px;font-size:clamp(8px,2.1vw,11px);min-height:61px}
+  .bottom-nav button .bottom-nav-label{font-size:inherit;line-height:1.2;max-width:100%;white-space:normal}
+  .bottom-nav button .bottom-nav-icon svg{width:20px;height:20px}
+}
+@media(max-width:360px){
+  .bottom-nav .bottom-nav-icon{width:34px;height:31px;flex-basis:31px}
+  .bottom-nav button .bottom-nav-icon svg{width:18px;height:18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .page-entry,.page-entry>*,.page-entry .customer-card,.page-entry .office-month-panel,
+  .page-entry .report-subview-enter,.auth-panel,.gate-card,.portal-login-panel,
+  .auth-panel>*,.gate-card>*,.portal-login-panel>*,.bottom-nav button.selected .bottom-nav-icon,
+  .bottom-nav button.selected::after{animation:none!important;filter:none!important;opacity:1!important}
+  .page-entry,.page-entry>*{transform:none!important}
+  .bottom-nav::before,.bottom-nav .bottom-nav-icon,.sidebar .nav-item svg{transition:none!important}
+}
+@media print{
+  .page-entry,.page-entry>*,.page-entry .report-subview-enter{animation:none!important;filter:none!important;transform:none!important;opacity:1!important}
+}
