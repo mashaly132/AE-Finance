@@ -5,7 +5,7 @@
 const CACHE_NAME='ae-finance-shell-__CACHE_VERSION__';
 const CACHE_PREFIX='ae-finance-shell-';
 const PRECACHE=__PRECACHE_LIST__;
-const SAFE_STATIC=/^\/(?:assets\/[a-zA-Z0-9_.\-]+\.(?:js|css|png|svg|webp|woff2?)|icons\/(?:icon-192|icon-512|apple-touch-icon)\.png|office-logo\.png|manifest\.webmanifest)$/;
+const SAFE_STATIC=/^\/(?:assets\/[a-zA-Z0-9_.\-]+\.(?:js|css|png|svg|webp|woff2?)|icons\/(?:icon-192|icon-512|icon-maskable-512|favicon-64|apple-touch-icon)\.png|office-logo\.png|manifest\.webmanifest)$/;
 
 self.addEventListener('install', event=>{
   event.waitUntil((async()=>{
