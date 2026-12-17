@@ -2,11 +2,11 @@ import { createClient } from '@supabase/supabase-js';
 import { validateProjectProgressPlan, validateEstimatedProjectBudget } from './progress';
 import { canSafelyOverwrite, dbPayload, isSameSyncedPayload } from './sync-safety';
 
-export const officeEmail = import.meta.env.VITE_OFFICE_EMAIL || 'mashalybasha@gmail.com';
-export const officeUsername = import.meta.env.VITE_OFFICE_USERNAME || 'AE-Designs';
+export const officeEmail = import.meta.env.VITE_OFFICE_EMAIL || '';
+export const officeUsername = import.meta.env.VITE_OFFICE_USERNAME || '';
 export const url = import.meta.env.VITE_SUPABASE_URL;
 export const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-export const configured = Boolean(url && key);
+export const configured = Boolean(url && key && officeEmail && officeUsername);
 export const supabase = configured ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
 
 const DB = 'ae-finance-local';

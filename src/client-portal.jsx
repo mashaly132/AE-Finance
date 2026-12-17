@@ -118,7 +118,7 @@ export function ClientPortalAccess({ client, engineerId, onClose }) {
         {access.enabled?'إيقاف دخول العميل':'تفعيل دخول العميل'}
       </Button>}
       <div className="portal-client-link"><span>رابط تسجيل دخول العميل:</span>
-        <a href="https://ae-finance-react.vercel.app/#/client" target="_blank" rel="noreferrer">ae-finance-react.vercel.app/#/client</a>
+        <a href={`${window.location.origin}/#/client`} target="_blank" rel="noreferrer">{`${window.location.origin}/#/client`}</a>
       </div>
     </div>
   </Modal>;
@@ -178,7 +178,7 @@ export function BulkClientPortalCodes({clients,engineerId,onClose}) {
         {accesses.some(c=>c.code)&&<Button variant="outline" onClick={copyAll}><Copy size={16}/> نسخ كل الأكواد المتاحة</Button>}
       </div>
       <div className="portal-client-link"><span>صفحة دخول العميل:</span>
-        <a href="https://ae-finance-react.vercel.app/#/client" target="_blank" rel="noreferrer">ae-finance-react.vercel.app/#/client</a>
+        <a href={`${window.location.origin}/#/client`} target="_blank" rel="noreferrer">{`${window.location.origin}/#/client`}</a>
       </div>
     </div>
   </Modal>;

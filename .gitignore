@@ -1,9 +1,5 @@
-.dart_tool/
-build/
-.flutter-plugins*
-.packages
-pubspec.lock
-android/
-ios/
-*.iml
-.idea/
+node_modules/
+dist/
+.env
+.env.local
+.vercel/

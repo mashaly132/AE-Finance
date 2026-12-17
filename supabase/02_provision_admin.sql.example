@@ -1,0 +1,20 @@
+-- Copy to SQL Editor after creating a confirmed Auth user.
+-- Replace all three values below. Do not put the password into SQL.
+begin;
+do $$
+declare
+  office_email text := 'office@example.com';
+  office_username text := 'office_admin';
+  engineer_name text := 'Eng. Office Manager';
+  uid uuid;
+begin
+  select id into uid from auth.users where lower(email)=lower(office_email);
+  if uid is null then raise exception 'Create the office user in Supabase Auth first'; end if;
+  insert into public.office_members(user_id,active) values(uid,true)
+    on conflict(user_id) do update set active=true;
+  insert into public.office_accounts(user_id,username,role) values(uid,lower(office_username),'admin')
+    on conflict(user_id) do update set username=excluded.username,role='admin';
+  insert into public.engineers(display_name) values(engineer_name)
+    on conflict(display_name) do nothing;
+end $$;
+commit;

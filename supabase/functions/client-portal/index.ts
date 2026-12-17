@@ -11,10 +11,9 @@ if (!projectUrl || !serviceKey) throw new Error("Portal server not configured");
 const db = createClient(projectUrl, serviceKey, {
   auth: { persistSession:false, autoRefreshToken:false }
 });
-const mainOrigin = "https://ae-finance-react.vercel.app";
-const allowedOrigin = (origin: string | null) =>
-  !origin || origin === mainOrigin ||
-  /^https:\/\/ae-finance-react-[a-z0-9-]+-mashaly2\.vercel\.app$/.test(origin);
+const origins = (Deno.env.get("APP_ORIGINS") || "").split(",").map(s => s.trim()).filter(Boolean);
+const mainOrigin = origins[0] || "null";
+const allowedOrigin = (origin: string | null) => !origin || origins.includes(origin);
 
 const response = (origin: string | null, data: unknown, status=200) =>
   new Response(JSON.stringify(data), {

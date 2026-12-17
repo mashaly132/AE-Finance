@@ -20,9 +20,8 @@ const encryptionKey=await crypto.subtle.importKey("raw",encryptionSeed,
   {name:"AES-GCM"},false,["encrypt","decrypt"]);
 const uuidRe=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const codeRe=/^AF-[A-F0-9]{32}$/;
-const originAllowed=(o:string|null)=>!o||
-  o==="https://ae-finance-react.vercel.app"||
-  /^https:\/\/ae-finance-react-[a-z0-9-]+-mashaly2\.vercel\.app$/.test(o);
+const origins = (Deno.env.get("APP_ORIGINS") || "").split(",").map(s => s.trim()).filter(Boolean);
+const originAllowed=(o:string|null)=>!o||origins.includes(o);
 
 function headers(origin:string|null){
   return {"Content-Type":"application/json; charset=utf-8",
@@ -88,7 +87,7 @@ Deno.serve(async(req:Request)=>{
   const origin=req.headers.get("Origin");
   if(!originAllowed(origin))return send(null,{error:"Origin not allowed"},403);
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{
-    "Access-Control-Allow-Origin":origin||"https://ae-finance-react.vercel.app",
+    "Access-Control-Allow-Origin":origin||origins[0]||"null",
     "Access-Control-Allow-Methods":"POST, OPTIONS",
     "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info",
     "Access-Control-Max-Age":"600","Vary":"Origin"
