@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Copy, Download, Eye, EyeOff, KeyRound, LockKeyhole, LogOut, RefreshCw, ShieldCheck, UserRound, Wallet, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, Copy, Download, Eye, EyeOff, KeyRound, LockKeyhole, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Logo, Button, Modal, ProjectProgressBar, ReportDocument, ExpenseBreakdown } from './components';
 import { supabase, url, key, dateAr, formatMoney, isoToday, hydrateTransactions } from './data';
 import { exportPdf, groupExpenses, reportMetrics } from './export';

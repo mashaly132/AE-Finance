@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, Download, FileText, Receipt, Wallet, Users } from 'lucide-react';
+import { CalendarDays, Download, Receipt, Wallet, Users } from 'lucide-react';
 import { Logo, Button } from './components';
 import { dateAr, formatMoney, isoToday } from './data';
 import { exportPdf } from './export';

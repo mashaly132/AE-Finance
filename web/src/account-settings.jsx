@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {KeyRound,UserPlus,Users,ShieldCheck,ChevronLeft,Eye,EyeOff,LockKeyhole,RefreshCw} from 'lucide-react';
+import { KeyRound, UserPlus, Users, ShieldCheck, ChevronLeft, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import {supabase} from './data';
 import {Modal,Button,Field} from './components';
 import './account-settings.css';

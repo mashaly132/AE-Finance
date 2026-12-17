@@ -1,19 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { createRoot } from 'react-dom/client';
-import {
-  LayoutDashboard, Users, Wallet, ChartNoAxesCombined, Settings, LockKeyhole, UserRound,
-  ShieldCheck, ArrowLeft, ArrowRight, ArrowDownLeft, ArrowUpRight, Check, ChevronLeft,
-  Cloud, CloudOff, RefreshCw, Plus, Search, Pencil, Trash2, LogOut, Download,
-  FileSpreadsheet, FileText, X, CalendarDays, Image as ImageIcon, Tags, Receipt,
-  Layers, CreditCard, TrendingUp, Menu, Eye, EyeOff, AlertCircle, CircleHelp, KeyRound
-} from 'lucide-react';
-import {
-  all, dateAr, formatMoney, hydrateTransactions, isoToday, makeClient, makeTransaction,
-  parseCents, pendingCount, removeTransaction, updateTransaction, officeEmail,
-  officeUsername, supabase, sync, wipe, configured, setActiveUser,
-  getPinStatuses, setEngineerPin, verifyEngineerPin
-} from './data';
-import { exportExcel, exportPdf, groupExpenses, groupDeposits, reportMetrics } from './export';
+import React, { useEffect, useState } from 'react';
+
+import { LayoutDashboard, Users, Wallet, ChartNoAxesCombined, Settings, LockKeyhole, UserRound, ArrowLeft, ArrowDownLeft, ArrowUpRight, Check, ChevronLeft, RefreshCw, Plus, Pencil, LogOut, X, Layers, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { dateAr, formatMoney, isoToday, configured } from './data';
+import { groupExpenses, groupDeposits, reportMetrics } from './export';
 import { OFFICE_LOGO_EVENT, cachedOfficeLogo, loadOfficeLogo } from './brand';
 import { projectProgressPlan, projectProgressSummary, validateProjectProgressPlan, isProgressCategoryEligible, projectEstimatedAmounts } from './progress';
 import './style.css';

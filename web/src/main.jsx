@@ -1,12 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import {
-  LayoutDashboard, Users, Wallet, ChartNoAxesCombined, Settings, LockKeyhole, UserRound,
-  ShieldCheck, ArrowLeft, ArrowRight, ArrowDownLeft, ArrowUpRight, Check, ChevronLeft,
-  Cloud, CloudOff, RefreshCw, Plus, Search, Pencil, Trash2, LogOut, Download,
-  FileSpreadsheet, FileText, X, CalendarDays, Image as ImageIcon, Tags, Receipt,
-  Layers, CreditCard, TrendingUp, Menu, Eye, EyeOff, AlertCircle, CircleHelp, KeyRound
-} from 'lucide-react';
+import { LayoutDashboard, Users, Wallet, ChartNoAxesCombined, Settings, UserRound, ShieldCheck, ArrowRight, ArrowDownLeft, ArrowUpRight, ChevronLeft, Cloud, CloudOff, RefreshCw, Plus, Search, Pencil, Trash2, LogOut, FileSpreadsheet, FileText, X, CalendarDays, Image as ImageIcon, Tags, Receipt, TrendingUp, Menu, AlertCircle, KeyRound } from 'lucide-react';
 import {
   all, dateAr, formatMoney, hydrateTransactions, isoToday, makeClient, makeTransaction,
   parseCents, pendingCount, removeTransaction, updateTransaction, updateClientSupervision, updateClientDetails, updateClientProgress, officeEmail,
