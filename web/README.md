@@ -1,42 +1,83 @@
-# AE Finance — React + Vite Web Port
+# AE Finance — Web
 
-A browser-based React/Vite port of the existing AE Finance Flutter application. Screens and core data workflows mirror the source app: office sign-in, engineer selection, clients, expenses and deposits, treasury, CSV reports, branding and lists, and an IndexedDB offline queue with Supabase synchronization.
+Financial management application for engineering offices, built with React, Vite and Supabase.
 
-## Run
+## Features
 
-1. `npm install`
-2. Copy `.env.example` to `.env` and set `VITE_SUPABASE_PUBLISHABLE_KEY` from Supabase's API Keys page.
-3. `npm run dev`
-4. `npm run build` for production.
+- Office sign-in and engineer PIN verification
+- Client accounts, deposits, expenses and supervision fees
+- Treasury, project progress and monthly office reports
+- PDF and Excel exports
+- Read-only client portal
+- Installable PWA with IndexedDB storage and offline synchronization
+- Office branding and account administration
 
-Deploy the folder to Vercel using the Vite framework and set the two VITE_ environment variables. Point it at the AE Finance Supabase project. Configure an office user under Supabase Auth, disable public signups, and review policies before using real financial data.
+## Development
 
-## Important notes
+From the repository root:
 
-- This source is a **new web port**, not an automated Flutter compilation. The branding image is referenced from the original public GitHub repository and therefore requires an internet connection until copied into public/. The styling approximates Material 3. Test visually against Flutter before calling it pixel-identical.
-- Offline persistence uses IndexedDB rather than SQLite; like the source app, a first login must be online. Browser storage can be cleared by users or browser policy.
-- Existing Flutter app source remains untouched. The web project can live in a sibling folder or its own Git repository.
-- A browser has different storage and sharing behavior from native Android/iOS apps.
-- Supabase publishable keys are public client configuration. Never put a service-role or secret key in the browser.
-
-## Office login (Supabase Auth)
-
-The web app uses **email/password sign in** via Supabase Auth. After signing in, the user must be an active member of `public.office_members`, then selects the engineer whose name is attributed to financial transactions. There is intentionally **no public registration** form.
-
-1. In Supabase Dashboard → Authentication → Users, create or invite the office email account and choose its password securely. Do not share passwords in chat.
-2. Run the following in Supabase SQL Editor (replace the address with that exact invited user email):
-
-```sql
-insert into public.office_members (user_id, active)
-select id, true from auth.users where email = 'office@example.com'
-on conflict (user_id) do update set active = excluded.active;
+```bash
+cd web
+npm install
+cp .env.example .env
+npm run dev
 ```
 
-3. Disable public sign-ups in Supabase Dashboard → Authentication → Providers → Email. The RLS policies restrict all financial data even if a stranger manages to create a Supabase account.
-4. On Vercel set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (never a secret/service-role key).
+Set the following values in `.env` using your own Supabase project:
 
-Offline IndexedDB data is namespaced per authenticated office user. First sign-in and membership verification must be completed online. If a previously authenticated session remains available offline, the app can read its local cached data and queue changes until it reconnects.
+```dotenv
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+VITE_OFFICE_USERNAME=YOUR_OFFICE_USERNAME
+VITE_OFFICE_EMAIL=office@example.com
+```
 
-## Status
+Only public client configuration belongs in Vite environment variables. Service-role keys and other secrets must remain server-side.
 
-Code was prepared for conversion but an end-to-end build and visual pixel matching against the Flutter app still need verification.
+## Database and authentication
+
+The application requires the AE Finance database schema, office membership and account tables, engineer PIN functions, storage policies and client portal functions. SQL files are maintained in `../supabase/` and `supabase/`.
+
+For a new installation, provision the base schema and office membership policies before applying the web migrations. Review migration dependencies and row-level security policies; the legacy Flutter SQL alone is not a complete web database setup.
+
+Create the initial office administrator in Supabase Auth and register the corresponding user in `office_members` and `office_accounts` with an active membership and the administrator role. Disable public registration. Deploy the Edge Functions in `supabase/functions/` and configure their allowed origins for the deployment.
+
+## Build and deployment
+
+```bash
+npm run build
+npm run preview
+```
+
+Vercel configuration:
+
+| Setting | Value |
+| --- | --- |
+| Framework | Vite |
+| Root directory | `web` |
+| Build command | `npm run build` |
+| Output directory | `dist` |
+
+Configure the environment variables in the Vercel project settings. The build also generates the PWA assets.
+
+## Tests
+
+```bash
+npm run test:progress
+npm run test:portal
+npm run test:office-reports
+npm run test:pwa
+npm run test:sync
+npm run test:navigation
+```
+
+## Offline storage
+
+Local data is stored in IndexedDB under the authenticated user ID. Initial sign-in requires an internet connection. Pending changes are synchronized when connectivity is restored; review sync conflicts before replacing server records.
+
+## Project layout
+
+- `src/` — React screens, UI components, reporting and synchronization.
+- `public/` — static assets and PWA manifest.
+- `scripts/` — PWA build scripts.
+- `supabase/` — database updates and Edge Functions.
