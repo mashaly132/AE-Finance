@@ -101,6 +101,9 @@ function App() {
   const summary=reportMetrics(rows);
   const filteredReport=useMemo(()=>rows.filter(t=>(!reportClient||t.client_id===reportClient)&&(!from||t.transaction_date>=from)&&(!to||t.transaction_date<=to)),[rows,reportClient,from,to]);
   const report=reportMetrics(filteredReport),expenseGroups=groupExpenses(filteredReport),depositGroups=groupDeposits(filteredReport);
+  const reportExpenses=filteredReport.filter(t=>t.transaction_type==='expense');
+  const reportDeposits=filteredReport.filter(t=>t.transaction_type==='deposit');
+  const reportSupervisionRows=filteredReport.filter(t=>t.transaction_type==='supervision');
   const reportSupDue=clients.reduce((sum,c)=>{
     const spent=filteredReport.filter(t=>t.client_id===c.id && t.transaction_type==='expense').reduce((n,t)=>n+t.cents,0);
     return sum+Math.round(spent*(Number(c.supervision_percent)||0)/100);
@@ -356,9 +359,38 @@ function App() {
         <div className="panel filters-panel"><Select label="العميل" value={reportClient} onChange={setReportClient} blank="كل العملاء" items={customerBalances.map(c=>({id:c.id,label:c.name}))}/><Field label="من تاريخ" value={from} onChange={setFrom} type="date"/><Field label="إلى تاريخ" value={to} onChange={setTo} type="date"/><Button variant="ghost" onClick={()=>{setReportClient('');setFrom('');setTo('');}}>مسح الفلاتر</Button></div>
         <div className="metrics-grid"><MoneyCard label="إجمالي الإيداعات" cents={report.dep} kind="green" Icon={ArrowDownLeft}/><MoneyCard label="إجمالي المصروفات" cents={report.exp} kind="red" Icon={ArrowUpRight}/><MoneyCard label="إشراف مستحق" cents={reportSupDue} Icon={Wallet}/><MoneyCard label="إشراف محصّل يدويًا" cents={report.sup} kind="green" Icon={Wallet}/><MoneyCard label="إشراف متبقٍ" cents={reportSupRemaining} Icon={Wallet}/><MoneyCard label="صافي الرصيد بعد التحصيل" cents={report.dep-report.exp-report.sup} Icon={Wallet}/></div>
         <div className="report-tabs" role="tablist" aria-label="أقسام التقارير">{[['expenses','بنود المصروفات'],['deposits','طرق الإيداع'],['clients','حسب العملاء'],['supervision','نسبة الإشراف'],['transactions','المعاملات']].map(([id,label])=><button type="button" role="tab" aria-selected={reportView===id} className={reportView===id?'selected':''} key={id} onClick={()=>setReportView(id)}>{label}</button>)}</div>
-        <section key={reportView} className="panel report-panel report-subview-enter"><div className="panel-head"><h3>{{expenses:'المصروفات حسب البند — خامات ومصنعية',deposits:'الإيداعات حسب الطريقة',clients:'الملخص حسب العميل',supervision:'معاملات نسبة الإشراف',transactions:'جميع المعاملات'}[reportView]}</h3></div>
-          {reportView==='expenses'?<ExpenseBreakdown groups={expenseGroups}/>:reportView==='deposits'?<ChartRows rows={depositGroups}/>:reportView==='clients'?<div className="client-report-list">{customerBalances.map(c=>{const r=filteredReport.filter(t=>t.client_id===c.id),m=reportMetrics(r);return r.length?<div key={c.id}><span>{c.name}</span><b dir="ltr">{formatMoney(m.dep-m.exp-m.sup)}</b></div>:null})}</div>:txnList(reportView==='supervision'?filteredReport.filter(t=>t.transaction_type==='supervision'):filteredReport)}
-        </section><div className="export-row"><Button onClick={()=>downloadReport('xlsx')} disabled={exporting||!filteredReport.length}><FileSpreadsheet size={19}/> {exporting?'بنجّهز التقرير...':'تحميل Excel'}</Button><Button variant="outline" onClick={()=>downloadReport('pdf')} disabled={exporting||!filteredReport.length}><FileText size={19}/> تصدير PDF</Button></div>
+        {reportView==='transactions'?<section key={reportView} className="client-transactions-section report-subview-enter" style={{marginBottom:14}} aria-label="معاملات التقارير المالية">
+          <div className="client-transaction-grid">
+            <section className="panel client-transaction-panel client-expenses-panel" aria-label="مصروفات التقرير">
+              <div className="panel-head client-transaction-panel-head">
+                <div className="client-tx-section-title"><span className="client-tx-icon expense"><ArrowUpRight size={19}/></span>
+                  <div><h3>المصروفات</h3><small>{reportExpenses.length} معاملة</small></div>
+                </div>
+                <strong className="client-transaction-total negative" dir="ltr">{formatMoney(report.exp)}</strong>
+              </div>
+              {txnList(reportExpenses,'مفيش مصروفات في الفترة المحددة')}
+            </section>
+            <section className="panel client-transaction-panel client-deposits-panel" aria-label="إيداعات التقرير">
+              <div className="panel-head client-transaction-panel-head">
+                <div className="client-tx-section-title"><span className="client-tx-icon deposit"><ArrowDownLeft size={19}/></span>
+                  <div><h3>الإيداعات</h3><small>{reportDeposits.length} معاملة</small></div>
+                </div>
+                <strong className="client-transaction-total positive" dir="ltr">{formatMoney(report.dep)}</strong>
+              </div>
+              {txnList(reportDeposits,'مفيش إيداعات في الفترة المحددة')}
+            </section>
+          </div>
+          {reportSupervisionRows.length>0&&<section className="panel client-supervision-transactions" aria-label="معاملات نسبة الإشراف">
+            <div className="panel-head client-transaction-panel-head">
+              <div className="client-tx-section-title"><span className="client-tx-icon supervision"><Wallet size={19}/></span>
+                <div><h3>معاملات نسبة الإشراف</h3><small>{reportSupervisionRows.length} معاملة</small></div>
+              </div>
+            </div>
+            {txnList(reportSupervisionRows)}
+          </section>}
+        </section>:<section key={reportView} className="panel report-panel report-subview-enter"><div className="panel-head"><h3>{{expenses:'المصروفات حسب البند — خامات ومصنعية',deposits:'الإيداعات حسب الطريقة',clients:'الملخص حسب العميل',supervision:'معاملات نسبة الإشراف'}[reportView]}</h3></div>
+          {reportView==='expenses'?<ExpenseBreakdown groups={expenseGroups}/>:reportView==='deposits'?<ChartRows rows={depositGroups}/>:reportView==='clients'?<div className="client-report-list">{customerBalances.map(c=>{const r=filteredReport.filter(t=>t.client_id===c.id),m=reportMetrics(r);return r.length?<div key={c.id}><span>{c.name}</span><b dir="ltr">{formatMoney(m.dep-m.exp-m.sup)}</b></div>:null})}</div>:txnList(reportSupervisionRows)}
+        </section>}<div className="export-row"><Button onClick={()=>downloadReport('xlsx')} disabled={exporting||!filteredReport.length}><FileSpreadsheet size={19}/> {exporting?'بنجّهز التقرير...':'تحميل Excel'}</Button><Button variant="outline" onClick={()=>downloadReport('pdf')} disabled={exporting||!filteredReport.length}><FileText size={19}/> تصدير PDF</Button></div>
       </>:tab===4?<OfficeReports rows={rows}/>:<><div className="section-heading"><div><h2>الإعدادات</h2><p>الهوية وبيانات المكتب والمزامنة</p></div></div><AccountSettings session={session}/><div className="settings-stack"><PwaInstallControl/><label className="setting-item" title="رفع لوجو جديد"><span className="setting-icon"><ImageIcon size={21}/></span><span className="setting-copy"><b>لوجو وهوية المكتب</b><small>{logoUploading?'بنحفظ اللوجو...':'اختار صورة PNG أو JPG أو WEBP (حد أقصى 3MB)'}</small></span><Logo size="mini"/><input type="file" accept="image/png,image/jpeg,image/webp" disabled={logoUploading} hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';uploadLogo(file);}}/><ChevronLeft size={17}/></label>{logoMessage&&<p className="setting-feedback" role="status">{logoMessage}</p>}
         <button className="setting-item" onClick={()=>setModal({type:'manage',table:'engineers'})}><span className="setting-icon"><Users size={21}/></span><span className="setting-copy"><b>إدارة المهندسين</b><small>إضافة وتفعيل أو إيقاف</small></span><ChevronLeft size={17}/></button>
         <button className="setting-item" onClick={()=>setModal({type:'manage',table:'expense_categories'})}><span className="setting-icon"><Tags size={21}/></span><span className="setting-copy"><b>بنود المصروفات</b><small>تعديل حالة البنود وإضافة الجديد</small></span><ChevronLeft size={17}/></button>
