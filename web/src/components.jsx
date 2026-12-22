@@ -312,14 +312,27 @@ function ManageList({ title, rows, isEngineer, onClose, onAdd, onToggle, loading
   const [name,setName]=useState('');
   return <Modal title={title} onClose={onClose}><form className="inline-add" onSubmit={e=>{e.preventDefault();onAdd(name).then(()=>setName(''));}}><input placeholder={isEngineer?'اسم المهندس':'اسم البند'} value={name} onChange={e=>setName(e.target.value)} required/><Button type="submit" disabled={loading}><Plus size={17}/> إضافة</Button></form><div className="manage-list">{rows.map(r=><label className="manage-item" key={r.id}><span><b>{isEngineer?r.display_name:r.name}</b><small>{r.active?'مفعّل':'موقوف'}</small></span><input type="checkbox" checked={r.active} onChange={e=>onToggle(r.id,e.target.checked)}/></label>)}</div></Modal>;
 }
+function ReportTransactionCells({ row, side, emptyMessage='' }) {
+  const firstCell=side==='deposit'?'doc-split-divider':'';
+  if(!row)return <td colSpan="3" className={firstCell+' doc-split-empty'}>{emptyMessage}</td>;
+  return <>
+    <td className={firstCell}><b>{row.clientName||'—'}</b><span className="doc-split-date" dir="ltr">{dateAr(row.transaction_date)}</span></td>
+    <td>{row.description}{row.categoryName?<span className="doc-split-category">{row.categoryName}</span>:null}</td>
+    <td className="doc-split-money">{formatMoney(row.cents)}</td>
+  </>;
+}
+
 function ReportDocument({ rows, clients=[], clientLabel, from, to, progressSummary=null }) {
   const m=reportMetrics(rows),expenses=groupExpenses(rows),deposits=groupDeposits(rows);
+  const expenseRows=rows.filter(t=>t.transaction_type==='expense');
+  const depositRows=rows.filter(t=>t.transaction_type==='deposit');
+  const supervisionRows=rows.filter(t=>t.transaction_type==='supervision');
   const due=clients.reduce((total,c)=>{
     const spent=rows.filter(t=>t.client_id===c.id && t.transaction_type==='expense').reduce((s,t)=>s+t.cents,0);
     return total+Math.round(spent*(Number(c.supervision_percent)||0)/100);
   },0);
   const outstanding=Math.max(0,due-m.sup);
-  return <div className="report-document" dir="rtl"><div className="doc-head"><div className="doc-brand"><Logo size="report"/><div><strong>AE FINANCE</strong><span>تقرير حسابات المكتب</span></div></div><div className="doc-date">{dateAr(isoToday())}</div></div><div className="doc-meta">{clientLabel} {from?` | من ${dateAr(from)}`:''} {to?` | حتى ${dateAr(to)}`:''}</div>
+  return <div className="report-document financial-report-document" dir="rtl"><div className="doc-head"><div className="doc-brand"><Logo size="report"/><div><strong>AE FINANCE</strong><span>تقرير حسابات المكتب</span></div></div><div className="doc-date">{dateAr(isoToday())}</div></div><div className="doc-meta">{clientLabel} {from?` | من ${dateAr(from)}`:''} {to?` | حتى ${dateAr(to)}`:''}</div>
     {progressSummary&&<section className="portal-pdf-progress">
       <h3>نسبة إنجاز المشروع: {Number(progressSummary.percent).toLocaleString('en-US')}%</h3>
       <div className="portal-pdf-track"><div style={{width:`${progressSummary.percent}%`}}/></div>
@@ -336,7 +349,29 @@ function ReportDocument({ rows, clients=[], clientLabel, from, to, progressSumma
     </table>
     <h3>طرق الإيداع</h3><table><thead><tr><th>الطريقة</th><th>الإجمالي</th></tr></thead><tbody>{deposits.map(r=><tr key={r.name}><td>{r.name}</td><td>{formatMoney(Math.round(r.amount*100))}</td></tr>)}{!deposits.length&&<tr><td colSpan="2">لا يوجد</td></tr>}</tbody></table>
     <h3>تحصيل نسبة الإشراف (يدوي فقط)</h3><table><thead><tr><th>العميل</th><th>المبلغ المحصّل</th></tr></thead><tbody>{rows.filter(t=>t.transaction_type==='supervision').map(t=><tr key={t.id}><td>{t.clientName}</td><td>{formatMoney(t.cents)}</td></tr>)}{!rows.some(t=>t.transaction_type==='supervision')&&<tr><td colSpan="2">لا توجد</td></tr>}</tbody></table>
-    <h3>تفاصيل المعاملات ({rows.length})</h3><table className="details-table"><thead><tr><th>التاريخ</th><th>العميل</th><th>النوع</th><th>البيان / البند</th><th>المبلغ</th></tr></thead><tbody>{rows.map(t=><tr key={t.id}><td>{dateAr(t.transaction_date)}</td><td>{t.clientName}</td><td>{t.transaction_type==='deposit'?'إيداع':t.transaction_type==='supervision'?'نسبة إشراف':'صرف'}</td><td>{t.description}{t.categoryName?` - ${t.categoryName}`:''}</td><td>{formatMoney(t.cents)}</td></tr>)}{!rows.length&&<tr><td colSpan="5">لا توجد معاملات</td></tr>}</tbody></table>
+    <h3>تفاصيل معاملات الصرف والإيداع ({expenseRows.length+depositRows.length})</h3>
+    <table className="details-table doc-split-transactions" aria-label="تفاصيل المصروفات والإيداعات">
+      <colgroup><col style={{width:'15%'}}/><col style={{width:'22%'}}/><col style={{width:'13%'}}/><col style={{width:'15%'}}/><col style={{width:'22%'}}/><col style={{width:'13%'}}/></colgroup>
+      <thead>
+        <tr>
+          <th colSpan="3" scope="colgroup" className="doc-split-heading doc-split-expense">المصروفات ({expenseRows.length})<span>{formatMoney(m.exp)}</span></th>
+          <th colSpan="3" scope="colgroup" className="doc-split-heading doc-split-deposit doc-split-divider">الإيداعات ({depositRows.length})<span>{formatMoney(m.dep)}</span></th>
+        </tr>
+        <tr><th>العميل / التاريخ</th><th>البيان / البند</th><th>المبلغ</th><th className="doc-split-divider">العميل / التاريخ</th><th>البيان / البند</th><th>المبلغ</th></tr>
+      </thead>
+      <tbody>
+        {Array.from({length:Math.max(1,expenseRows.length,depositRows.length)},(_,i)=><tr key={i}>
+          <ReportTransactionCells row={expenseRows[i]} side="expense" emptyMessage={i===0?'لا توجد مصروفات':''}/>
+          <ReportTransactionCells row={depositRows[i]} side="deposit" emptyMessage={i===0?'لا توجد إيداعات':''}/>
+        </tr>)}
+      </tbody>
+    </table>
+    {supervisionRows.length>0&&<>
+      <h3>تفاصيل معاملات نسبة الإشراف ({supervisionRows.length})</h3>
+      <table className="details-table"><thead><tr><th>التاريخ</th><th>العميل</th><th>البيان / البند</th><th>المبلغ</th></tr></thead>
+        <tbody>{supervisionRows.map(t=><tr key={t.id}><td>{dateAr(t.transaction_date)}</td><td>{t.clientName}</td><td>{t.description}{t.categoryName?` - ${t.categoryName}`:''}</td><td>{formatMoney(t.cents)}</td></tr>)}</tbody>
+      </table>
+    </>}
     <footer>AE Finance • تقرير مُنشأ من نظام إدارة حسابات المكتب</footer>
   </div>;
 }

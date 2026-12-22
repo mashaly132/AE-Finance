@@ -705,3 +705,21 @@
     min-width:0;
   }
 }
+
+/* PDF ledger: expenses on the right and deposits on the left.
+   Paired rows preserve the existing PDF page-break rule. */
+.report-document .doc-split-transactions th,.report-document .doc-split-transactions td{vertical-align:top;padding:7px 5px}
+.report-document .doc-split-transactions th{font-size:10.5px}
+.report-document .doc-split-transactions .doc-split-heading{font-size:13px;padding:10px 8px}
+.report-document .doc-split-heading span{display:block;font-size:12px;margin-top:4px;font-weight:700}
+.report-document .doc-split-expense{color:#a33139;background:#ffeded}
+.report-document .doc-split-deposit{color:#137253;background:#e5f4eb}
+.report-document .doc-split-transactions .doc-split-divider{border-right:2px solid #b9c8cf}
+.report-document .doc-split-date,.report-document .doc-split-category{display:block;font-size:10px;color:#526b79;margin-top:3px}
+.report-document .doc-split-date{text-align:right}
+.report-document .doc-split-money{font-weight:700;direction:rtl;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.report-document .doc-split-empty{color:#70838c;text-align:center}
+
+/* Fit the financial report to html2pdf's printable A4 width; a fixed 794px
+   sheet is wider than the export container once PDF margins are applied. */
+.html2pdf__container .financial-report-document{width:100%;min-height:0;padding:16px 12px}
