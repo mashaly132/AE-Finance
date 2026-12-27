@@ -4,7 +4,7 @@ import {supabase} from './data';
 import {loadOfficeLogo} from './brand';
 import {Button} from './components';
 import {geometry,buildBOQ,makeDxf,newRoom,newItem,num,trades,round,uid} from './takeoff-model';
-import {importSources,toDataURL,analyzeQueue} from './takeoff-sources';
+import {importSources,toDataURL,analyzeQueue,restoreSources,saveSource,deleteSource} from './takeoff-sources';
 import './takeoff.css';
 const electricDefault={brand:'',series:'',color:'',discount:'0'};
 const electricSeries={'كيون':['Piano','Curve','Curve Pro'],'ساس':['NUOVO','NEXT'],'فينوس':[],'بيانوفا':[],'أخرى':[]};
@@ -16,7 +16,7 @@ function saveFile(name,content,type){const a=document.createElement('a');const u
 async function api(body){
  const {data}=await supabase.auth.getSession();const token=data.session?.access_token;
  const r=await fetch('/api/takeoff-ai',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)});
- const j=await r.json().catch(()=>({error:'خدمة التحليل غير متاحة'}));if(!r.ok){const error=Error(j.error||'فشل الاتصال');error.status=r.status;throw error;}return j;
+ const j=await r.json().catch(()=>({error:'خدمة التحليل غير متاحة'}));if(!r.ok){const error=Error(j.error||'فشل الاتصال');error.status=r.status;error.code=j.code;error.retryAfter=j.retryAfter;throw error;}return j;
 }
 const Field=({label,value,onChange,type='text'})=><label className="takeoff-field"><span>{label}</span><input type={type} step={type==='number'?'any':undefined} min={type==='number'?0:undefined} value={value??''} onChange={e=>onChange(e.target.value)}/></label>;
 function RoomDrawing({room,height}){
@@ -39,45 +39,59 @@ async function pdfFromPages(nodes,name,format,landscape){
 }
 function DocHeader({logo,title,project,index}){return <header className="takeoff-doc-head"><img src={logo} alt="شعار المكتب"/><div><b>{title}</b><small>{project||'مشروع بدون اسم'}</small></div><span>AE DESIGNS<br/>{index} · REV 00</span></header>;}
 export default function Takeoff({userId,clients=[]}){
- const key='ae-takeoff-v1-'+userId;const [draft,setDraft]=useState(()=>loadDraft(key));const [sources,setSources]=useState([]),[status,setStatus]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[logo,setLogo]=useState(''),[selected,setSelected]=useState(''),[results,setResults]=useState({});const exportRef=useRef(null), objectUrls=useRef(new Set()), mounted=useRef(true), stopQueue=useRef(false), operation=useRef(false);const [queue,setQueue]=useState(null),[notice,setNotice]=useState('');
+ const key='ae-takeoff-v1-'+userId;const [draft,setDraft]=useState(()=>loadDraft(key));const [sources,setSources]=useState([]),[status,setStatus]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[logo,setLogo]=useState(''),[selected,setSelected]=useState(''),[results,setResults]=useState({});const exportRef=useRef(null), objectUrls=useRef(new Set()), mounted=useRef(true), stopQueue=useRef(false), operation=useRef(false);const [queue,setQueue]=useState(null),[notice,setNotice]=useState(''),[restoring,setRestoring]=useState(true),[storageWarning,setStorageWarning]=useState('');
  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(draft));}catch{setError('تعذر حفظ المسودة على الجهاز؛ صدّر نسخة JSON.');}},[draft,key]);
  useEffect(()=>{mounted.current=true;api({action:'status'}).then(x=>setStatus(x)).catch(()=>setStatus({configured:false}));loadOfficeLogo().then(setLogo);return ()=>{mounted.current=false;stopQueue.current=true;objectUrls.current.forEach(URL.revokeObjectURL);objectUrls.current.clear();};},[]);
+ useEffect(()=>{let cancelled=false;
+  restoreSources(key).then(records=>{
+   if(cancelled)return;
+   const ordered=records.sort((a,b)=>(a.savedAt||0)-(b.savedAt||0));
+   const restored=ordered.map(({result,draftKey,...source})=>{const image=URL.createObjectURL(source.blob);objectUrls.current.add(image);return {...source,image};});
+   setSources(restored);setSelected(restored[0]?.id||'');setResults(Object.fromEntries(ordered.filter(r=>r.result).map(r=>[r.id,r.result])));
+  }).catch(()=>{if(!cancelled)setStorageWarning('تعذر استرجاع الملفات المحفوظة على الجهاز.');}).finally(()=>{if(!cancelled)setRestoring(false);});
+  return ()=>{cancelled=true;};
+ },[key]);
+ const cacheWarning=()=>{if(mounted.current)setStorageWarning('مساحة حفظ الملفات أو صلاحية التخزين غير متاحة؛ لا تغادر القسم قبل الانتهاء.');};
  const update=(k,v)=>setDraft(d=>({...d,[k]:v}));const patchRoom=(id,k,v)=>setDraft(d=>({...d,rooms:d.rooms.map(r=>r.id===id?{...r,[k]:v,verified:k==='verified'?v:false}:r)}));const patchItem=(id,k,v)=>setDraft(d=>({...d,extras:d.extras.map(r=>r.id===id?{...r,[k]:v,verified:k==='verified'?v:k==='price'?r.verified:false}:r)}));
  const electrical={...electricDefault,...draft.electrical};const patchElectrical=(k,v)=>setDraft(d=>({...d,electrical:{...electricDefault,...d.electrical,[k]:v,...(k==='brand'?{series:''}:{})}}));
  const rows=buildBOQ(draft.rooms,draft.height,draft.extras,draft.prices);
  const verifiedTotal=rows.filter(r=>r.verified&&r.total!==null).reduce((s,r)=>s+r.total,0);const pending=rows.filter(r=>!r.verified||r.qty===null||r.price===null).length;
  const sheets=draft.rooms.filter(r=>r.verified&&geometry(r,draft.height).rectangle&&geometry(r,draft.height).H);
  async function upload(files,kind){
-  if(operation.current)return;operation.current=true;stopQueue.current=false;setError('');setNotice('');setBusy('قراءة الملفات…');let first=true;
+  if(restoring||operation.current)return;operation.current=true;stopQueue.current=false;setError('');setNotice('');setBusy('قراءة الملفات…');let first=true;
   try{
-   const outcome=await importSources(files,kind,{shouldStop:()=>!mounted.current||stopQueue.current,onSource:source=>{
+   const outcome=await importSources(files,kind,{shouldStop:()=>!mounted.current||stopQueue.current,onSource:async source=>{
+    source={...source,savedAt:Date.now()};
+    try{await saveSource(key,source);}catch{cacheWarning();}
+    if(!mounted.current)return;
     const image=URL.createObjectURL(source.blob);objectUrls.current.add(image);setSources(s=>[...s,{...source,image}]);if(first){setSelected(source.id);first=false;}
    },onProgress:p=>{if(mounted.current)setBusy('قراءة '+p.current+' / '+p.total+' · '+p.file+(p.pages?' · صفحة '+p.page+' / '+p.pages:'')+' · تمت إضافة '+p.added);}});
    if(mounted.current){setNotice('تمت إضافة '+outcome.added+' صفحة وصورة');if(outcome.errors.length)setError(outcome.errors.map(x=>x.file+': '+x.error).join(' | '));}
   }catch(e){if(mounted.current)setError(e.message);}finally{operation.current=false;if(mounted.current)setBusy('');}
  }
  async function analyze(sourcesToAnalyze){
-  if(operation.current||!sourcesToAnalyze.length)return;operation.current=true;stopQueue.current=false;setError('');setNotice('');setBusy('تحليل الملفات…');setQueue({done:0,failed:0,attempted:0,total:sourcesToAnalyze.length});const failures=[];
+  if(restoring||operation.current||!sourcesToAnalyze.length)return;operation.current=true;stopQueue.current=false;setError('');setNotice('');setBusy('تحليل الملفات…');setQueue({done:0,failed:0,attempted:0,total:sourcesToAnalyze.length});const failures=[];
   try{
-   const outcome=await analyzeQueue(sourcesToAnalyze,{shouldStop:()=>!mounted.current||stopQueue.current,
+   const ordered=[...sourcesToAnalyze].sort((a,b)=>Number(b.kind==='plan')-Number(a.kind==='plan'));
+   const outcome=await analyzeQueue(ordered,{shouldStop:()=>!mounted.current||stopQueue.current,
     analyze:async source=>api({kind:source.kind,image:await toDataURL(source.blob),height:draft.height,construction:draft.construction}),
     onProgress:p=>{if(mounted.current){setQueue(p);if(p.source)setBusy('تحليل '+(p.attempted+1)+' / '+p.total+' · '+p.source.name);}},
-    onSuccess:(source,result)=>{if(!mounted.current)return;setResults(r=>({...r,[source.id]:result}));setDraft(d=>({...d,observations:[...d.observations.filter(o=>o.sourceId!==source.id),...result.observations.map(o=>({...o,file:source.name,sourceId:source.id}))],missing:[...new Set([...d.missing,...result.missing.map(m=>source.name+': '+m)])]}));},
+    onSuccess:async(source,result)=>{try{await saveSource(key,source,result);}catch{cacheWarning();}if(!mounted.current)return;setResults(r=>({...r,[source.id]:result}));setDraft(d=>({...d,observations:[...d.observations.filter(o=>o.sourceId!==source.id),...result.observations.map(o=>({...o,file:source.name,sourceId:source.id}))],missing:[...new Set([...d.missing,...result.missing.map(m=>source.name+': '+m)])]}));},
     onError:(source,e)=>{failures.push(source.name+': '+e.message);if(mounted.current)setError(failures.join(' | '));}
    });
    if(mounted.current)setNotice('تم تحليل '+outcome.done+' من '+sourcesToAnalyze.length+' · تعذر '+outcome.failed+' · متبقٍ '+outcome.remaining+(outcome.halted?' — يمكنك استكمال الملفات غير المحللة لاحقاً':''));
   }catch(e){if(mounted.current)setError(e.message);}finally{operation.current=false;if(mounted.current){setBusy('');setQueue(null);}}
  }
- function removeSource(source){URL.revokeObjectURL(source.image);objectUrls.current.delete(source.image);setSources(s=>s.filter(x=>x.id!==source.id));setSelected('');setResults(r=>{const next={...r};delete next[source.id];return next;});}
+ async function removeSource(source){try{await deleteSource(key,source.id);}catch{cacheWarning();return;}if(!mounted.current)return;URL.revokeObjectURL(source.image);objectUrls.current.delete(source.image);setSources(s=>s.filter(x=>x.id!==source.id));setSelected('');setResults(r=>{const next={...r};delete next[source.id];return next;});}
  function addSuggestion(r,source){setDraft(d=>({...d,rooms:[...d.rooms,{...newRoom(),...r,length:r.length??'',width:r.width??'',source:source.name+' | '+r.source,verified:false}]}));}
  async function output(kind){setBusy('تجهيز الملف…');setError('');try{await document.fonts.ready;const nodes=Array.from(exportRef.current.querySelectorAll(kind==='boq'?'.takeoff-boq-page':'.takeoff-sheet'));if(!nodes.length)throw Error('أضف فراغات مؤكدة أولاً');await pdfFromPages(nodes,kind==='boq'?'AE-BOQ.pdf':'AE-Shop-Drawings-A3.pdf',kind==='boq'?'a4':'a3',kind!=='boq');}catch(e){setError(e.message);}finally{setBusy('');}}
  const active=sources.find(s=>s.id===selected),result=active&&results[active.id];const pages=Array.from({length:Math.max(1,Math.ceil(rows.length/10))},(_,i)=>rows.slice(i*10,(i+1)*10));
  return <div className="takeoff-workspace" dir="rtl">
   <section className="takeoff-hero"><div><Ruler size={25}/><h2>حصر وشوب دروينج</h2><p>الملفات المرجعية ← مراجعة القياسات ← الحصر والمقايسة ← اللوحات</p></div><div className={'takeoff-status '+(status?.configured?'ready':'')}>{status===null?'جاري فحص الربط':status.configured?'Cloudflare AI مهيأ':'Cloudflare AI يحتاج ربط'}</div></section>
-  {error&&<div className="takeoff-error" role="alert">{error}</div>}{busy&&<div className="takeoff-busy" role="status"><LoaderCircle className="spin" size={18}/>{busy}{queue&&<><progress max={queue.total} value={queue.done+queue.failed}/><Button variant="outline" onClick={()=>{stopQueue.current=true;}}>إيقاف بعد الصورة الحالية</Button></>}</div>}{notice&&<p role="status" className="takeoff-note">{notice}</p>}
+  {storageWarning&&<div className="takeoff-error" role="alert">{storageWarning}</div>}{error&&<div className="takeoff-error" role="alert">{error}</div>}{busy&&<div className="takeoff-busy" role="status"><LoaderCircle className="spin" size={18}/>{busy}{queue&&<><progress max={queue.total} value={queue.done+queue.failed}/><Button variant="outline" onClick={()=>{stopQueue.current=true;}}>إيقاف بعد الصورة الحالية</Button></>}</div>}{notice&&<p role="status" className="takeoff-note">{notice}</p>}
   <section className="panel takeoff-section"><h3>بيانات المشروع</h3><div className="takeoff-fields"><Field label="اسم المشروع" value={draft.project} onChange={v=>update('project',v)}/><label className="takeoff-field"><span>اختيار عميل (اختياري)</span><select value={draft.project} onChange={e=>update('project',e.target.value)}><option value="">اختر العميل</option>{clients.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select></label><Field label="ارتفاع وش الخرسانة إلى وش الخرسانة (متر)" type="number" value={draft.height} onChange={v=>setDraft(d=>({...d,height:v,rooms:d.rooms.map(r=>({...r,verified:false}))}))}/><label className="takeoff-field"><span>حالة الاستلام</span><select value={draft.construction||''} onChange={e=>update('construction',e.target.value)}><option value="">حدد الحالة</option><option value="طوب أحمر">طوب أحمر</option><option value="محارة">محارة</option><option value="نصف تشطيب">نصف تشطيب</option><option value="أخرى">أخرى</option></select></label></div><p className="takeoff-note">الأبعاد بالمتر. منسوب التشطيب النهائي لا يُفترض من ارتفاع الخرسانة؛ أدخل سماكة الأرضية وسقوط السقف لكل فراغ إن توفرت.</p></section>
-  <section className="panel takeoff-section"><h3>ملفات التصميم</h3><div className="takeoff-upload"><label><ScanLine/><b>البلان المعماري بالأبعاد</b><span>PDF / JPG / PNG / WebP</span><input type="file" multiple accept=".pdf,image/jpeg,image/png,image/webp" disabled={!!busy} onChange={e=>{upload(e.target.files,'plan');e.target.value='';}}/></label><label><FileText/><b>رندرات التصميم 3D</b><span>صور مرجعية للتشطيبات</span><input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={!!busy} onChange={e=>{upload(e.target.files,'render');e.target.value='';}}/></label></div>
-  <small>عدد الصور وصفحات PDF مفتوح؛ الحد لكل ملف 40 ميجابايت. يتم إرسال كل صورة منفردة إلى Cloudflare عند التحليل. النتائج تحتاج مراجعة؛ الصور تبقى في ذاكرة الجهاز حتى مغادرة القسم.</small><div className="takeoff-actions"><b>{sources.length} صفحة وصورة · {sources.filter(s=>results[s.id]).length} محللة</b><Button disabled={!!busy||!status?.configured||!sources.some(s=>!results[s.id])} onClick={()=>analyze(sources.filter(s=>!results[s.id]))}>تحليل كل الملفات غير المحللة</Button></div>
+  <section className="panel takeoff-section"><h3>ملفات التصميم</h3><div className="takeoff-upload"><label><ScanLine/><b>البلان المعماري بالأبعاد</b><span>PDF / JPG / PNG / WebP</span><input type="file" multiple accept=".pdf,image/jpeg,image/png,image/webp" disabled={!!busy||restoring} onChange={e=>{upload(e.target.files,'plan');e.target.value='';}}/></label><label><FileText/><b>رندرات التصميم 3D</b><span>صور مرجعية للتشطيبات</span><input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={!!busy||restoring} onChange={e=>{upload(e.target.files,'render');e.target.value='';}}/></label></div>
+  <small>عدد الصور وصفحات PDF مفتوح؛ الحد لكل ملف 40 ميجابايت. يتم إرسال كل صورة منفردة إلى Cloudflare عند التحليل. النتائج تحتاج مراجعة؛ تحفظ الصور ونتائج التحليل محلياً لهذا الحساب لاستكمال العمل لاحقاً على نفس الجهاز. أزل الملفات عند انتهاء المشروع.</small><div className="takeoff-actions"><b>{restoring?'جاري استرجاع الملفات…':sources.length+' صفحة وصورة'} · {sources.filter(s=>results[s.id]).length} محللة</b><Button disabled={restoring||!!busy||!status?.configured||!sources.some(s=>!results[s.id])} onClick={()=>analyze(sources.filter(s=>!results[s.id]))}>تحليل كل الملفات غير المحللة</Button></div>
   {!!sources.length&&<div className="takeoff-source-grid"><div className="takeoff-files">{sources.map(s=><button type="button" key={s.id} className={selected===s.id?'active':''} onClick={()=>setSelected(s.id)}><span>{results[s.id]?'✓ · ':''}{s.kind==='plan'?'بلان':'رندر'} · {s.name}</span></button>)}</div>{active&&<div className="takeoff-preview"><img src={active.image} alt={active.name}/><div className="takeoff-actions"><Button disabled={!!busy||!status?.configured} onClick={()=>analyze([active])}>تحليل الصورة</Button><Button variant="outline" disabled={!!busy} onClick={()=>removeSource(active)}>إزالة</Button></div>{result&&<div><h4>الأبعاد المستخرجة — راجع البلان</h4>{result.rooms.map((r,i)=><div className="takeoff-suggestion" key={i}><span>{r.name} · {r.length??'؟'} × {r.width??'؟'} م <small>{r.source}</small></span><Button variant="outline" onClick={()=>addSuggestion(r,active)}>إضافة للمراجعة</Button></div>)}{result.observations.map((o,i)=><div className="takeoff-suggestion" key={i}><span>{o.room} · {o.trade}: {o.description}<small>{o.evidence}</small></span><Button variant="outline" onClick={()=>setDraft(d=>({...d,extras:[...d.extras,{...newItem(),room:o.room,trade:trades.includes(o.trade)?o.trade:'أثاث وتجاليد وديكورات',description:o.description,source:active.name+' | '+o.evidence}]}))}>إضافة كبند للمراجعة</Button></div>)}</div>}</div>}</div>}
   </section>
   <section className="panel takeoff-section"><div className="takeoff-section-head"><h3>الفراغات ومراجعة المقاسات</h3><Button onClick={()=>update('rooms',[...draft.rooms,newRoom()])}><Plus size={16}/>فراغ</Button></div>

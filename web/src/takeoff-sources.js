@@ -38,7 +38,7 @@ export async function* readSources(file,kind,{loadPdf=defaultPdfLoader,makeId=()
  if(!/^image\/(jpeg|png|webp)$/.test(file.type)&&!/\.(jpe?g|png|webp)$/i.test(file.name))throw Error('الصيغ المدعومة PDF و JPG و PNG و WebP');
  const bitmap=await createImageBitmap(file);
  try{
-  const scale=Math.min(1,2500/Math.max(bitmap.width,bitmap.height)),canvas=canvasFor(bitmap.width*scale,bitmap.height*scale);
+  const scale=Math.min(1,(kind==='plan'?2500:1280)/Math.max(bitmap.width,bitmap.height)),canvas=canvasFor(bitmap.width*scale,bitmap.height*scale);
   try{const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);yield {id:makeId(),name:file.name,kind,blob:await compress(canvas)};}
   finally{canvas.width=canvas.height=1;}
  }finally{bitmap.close();}
@@ -70,3 +70,25 @@ export async function analyzeQueue(sources,{analyze,onProgress=()=>{},onSuccess=
  onProgress({done,failed,attempted,total:sources.length});
  return {done,failed,attempted,remaining:sources.length-attempted,halted};
 }
+
+// Keep the current draft's source images and completed AI results on this device,
+// separately per signed-in user. No images are stored on the server.
+async function sourceStore(action,mode='readonly'){
+ const db=await new Promise((resolve,reject)=>{
+  const request=indexedDB.open('ae-takeoff-files',1);
+  request.onupgradeneeded=()=>{const s=request.result.createObjectStore('files',{keyPath:['draftKey','id']});s.createIndex('draftKey','draftKey');};
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+  request.onblocked=()=>reject(Error('Source storage blocked'));
+ });
+ try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction('files',mode),store=tx.objectStore('files');
+  let request;try{request=action(store);}catch(e){tx.abort();reject(e);return;}
+  tx.oncomplete=()=>resolve(request.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Source storage aborted'));
+ });}finally{db.close();}
+}
+export const restoreSources=key=>sourceStore(store=>store.index('draftKey').getAll(key));
+export function saveSource(key,source,result=null){
+ const {image,...record}=source;
+ return sourceStore(store=>store.put({...record,draftKey:key,result}),'readwrite');
+}
+export const deleteSource=(key,id)=>sourceStore(store=>store.delete([key,id]),'readwrite');
