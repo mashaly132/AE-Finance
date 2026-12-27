@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LayoutDashboard, Users, Wallet, ChartNoAxesCombined, Settings, UserRound, ShieldCheck, ArrowRight, ArrowDownLeft, ArrowUpRight, ChevronLeft, Cloud, CloudOff, RefreshCw, Plus, Search, Pencil, Trash2, LogOut, FileSpreadsheet, FileText, X, CalendarDays, Image as ImageIcon, Tags, Receipt, TrendingUp, Menu, AlertCircle, KeyRound } from 'lucide-react';
+import { LayoutDashboard, Users, Wallet, ChartNoAxesCombined, Settings, UserRound, ShieldCheck, ArrowRight, ArrowDownLeft, ArrowUpRight, ChevronLeft, Cloud, CloudOff, RefreshCw, Plus, Search, Pencil, Trash2, LogOut, FileSpreadsheet, FileText, X, CalendarDays, Image as ImageIcon, Tags, Receipt, TrendingUp, Menu, AlertCircle, KeyRound, Ruler } from 'lucide-react';
 import {
   all, dateAr, formatMoney, hydrateTransactions, isoToday, makeClient, makeTransaction,
   parseCents, pendingCount, removeTransaction, updateTransaction, updateClientSupervision, updateClientDetails, updateClientProgress, officeEmail,
@@ -13,6 +13,7 @@ import { OFFICE_LOGO_BUCKET, OFFICE_LOGO_PATH, announceOfficeLogoChange } from '
 import { projectProgressPlan, projectProgressSummary } from './progress';
 import { ClientPortal, ClientPortalAccess, BulkClientPortalCodes } from './client-portal';
 import { OfficeReports } from './office-reports-view';
+import Takeoff from './takeoff';
 import { PwaInstallControl, OfflineQueueBanner, SyncConflicts } from './pwa-ui';
 import { registerPwaServiceWorker } from './pwa';
 import './style.css';
@@ -22,7 +23,7 @@ const kinds = { materials:'خامات', labor:'مصنعية' };
 const tabs = [
   { label:'الرئيسية', Icon:LayoutDashboard }, { label:'العملاء', Icon:Users },
   { label:'الخزينة', Icon:Wallet }, { label:'التقارير', Icon:ChartNoAxesCombined },
-  { label:'تقارير المكتب', Icon:FileText }, { label:'الإعدادات', Icon:Settings }
+  { label:'تقارير المكتب', Icon:FileText }, { label:'الإعدادات', Icon:Settings }, { label:'حصر وشوب دروينج', Icon:Ruler }
 ];
 
 import { Logo, Button, IconButton, Field, Select, Modal, MoneyCard, Empty, ChartRows, ExpenseBreakdown, AuthLogin, PinGate, TransactionForm, ClientForm, ProjectProgressBar, ProjectProgressEditor, SupervisionPercentForm, ManageList, ReportDocument } from './components';
@@ -266,7 +267,7 @@ function App() {
   if(approved===undefined)return <div className="splash"><Logo size="small"/><p>بنتأكد من صلاحية المكتب...</p><RefreshCw className="spin" size={21}/></div>;
   if(!approved)return <div className="denied"><ShieldCheck size={30}/><h2>الحساب غير معتمد</h2><p>{error||'حسابك مش موجود ضمن أعضاء المكتب المسموح لهم.'}</p><Button onClick={()=>supabase.auth.signOut()}>تسجيل خروج</Button></div>;
   if(!engineer)return <PinGate engineers={engineers} statuses={pinStatuses} onVerify={onPinVerify} onSetup={onPinSetup} onLogout={()=>supabase.auth.signOut()} busy={pinBusy}/>;
-  const titles=['نظرة عامة','حسابات العملاء','الخزينة','التقارير المالية','تقارير المكتب','إعدادات المكتب'];
+  const titles=['نظرة عامة','حسابات العملاء','الخزينة','التقارير المالية','تقارير المكتب','إعدادات المكتب','حصر وشوب دروينج'];
   // Restart reveal animations on navigation only, never on data refresh.
   const pageViewKey=selectedClient&&activeClient?`client-${selectedClient.id}`:`section-${tab}`;
   return <div className="shell">
@@ -391,7 +392,7 @@ function App() {
         </section>:<section key={reportView} className="panel report-panel report-subview-enter"><div className="panel-head"><h3>{{expenses:'المصروفات حسب البند — خامات ومصنعية',deposits:'الإيداعات حسب الطريقة',clients:'الملخص حسب العميل',supervision:'معاملات نسبة الإشراف'}[reportView]}</h3></div>
           {reportView==='expenses'?<ExpenseBreakdown groups={expenseGroups}/>:reportView==='deposits'?<ChartRows rows={depositGroups}/>:reportView==='clients'?<div className="client-report-list">{customerBalances.map(c=>{const r=filteredReport.filter(t=>t.client_id===c.id),m=reportMetrics(r);return r.length?<div key={c.id}><span>{c.name}</span><b dir="ltr">{formatMoney(m.dep-m.exp-m.sup)}</b></div>:null})}</div>:txnList(reportSupervisionRows)}
         </section>}<div className="export-row"><Button onClick={()=>downloadReport('xlsx')} disabled={exporting||!filteredReport.length}><FileSpreadsheet size={19}/> {exporting?'بنجّهز التقرير...':'تحميل Excel'}</Button><Button variant="outline" onClick={()=>downloadReport('pdf')} disabled={exporting||!filteredReport.length}><FileText size={19}/> تصدير PDF</Button></div>
-      </>:tab===4?<OfficeReports rows={rows}/>:<><div className="section-heading"><div><h2>الإعدادات</h2><p>الهوية وبيانات المكتب والمزامنة</p></div></div><AccountSettings session={session}/><div className="settings-stack"><PwaInstallControl/><label className="setting-item" title="رفع لوجو جديد"><span className="setting-icon"><ImageIcon size={21}/></span><span className="setting-copy"><b>لوجو وهوية المكتب</b><small>{logoUploading?'بنحفظ اللوجو...':'اختار صورة PNG أو JPG أو WEBP (حد أقصى 3MB)'}</small></span><Logo size="mini"/><input type="file" accept="image/png,image/jpeg,image/webp" disabled={logoUploading} hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';uploadLogo(file);}}/><ChevronLeft size={17}/></label>{logoMessage&&<p className="setting-feedback" role="status">{logoMessage}</p>}
+      </>:tab===4?<OfficeReports rows={rows}/>:tab===6?<Takeoff key={session.user.id} userId={session.user.id} clients={customerBalances}/>:<><div className="section-heading"><div><h2>الإعدادات</h2><p>الهوية وبيانات المكتب والمزامنة</p></div></div><AccountSettings session={session}/><div className="settings-stack"><PwaInstallControl/><label className="setting-item" title="رفع لوجو جديد"><span className="setting-icon"><ImageIcon size={21}/></span><span className="setting-copy"><b>لوجو وهوية المكتب</b><small>{logoUploading?'بنحفظ اللوجو...':'اختار صورة PNG أو JPG أو WEBP (حد أقصى 3MB)'}</small></span><Logo size="mini"/><input type="file" accept="image/png,image/jpeg,image/webp" disabled={logoUploading} hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';uploadLogo(file);}}/><ChevronLeft size={17}/></label>{logoMessage&&<p className="setting-feedback" role="status">{logoMessage}</p>}
         <button className="setting-item" onClick={()=>setModal({type:'manage',table:'engineers'})}><span className="setting-icon"><Users size={21}/></span><span className="setting-copy"><b>إدارة المهندسين</b><small>إضافة وتفعيل أو إيقاف</small></span><ChevronLeft size={17}/></button>
         <button className="setting-item" onClick={()=>setModal({type:'manage',table:'expense_categories'})}><span className="setting-icon"><Tags size={21}/></span><span className="setting-copy"><b>بنود المصروفات</b><small>تعديل حالة البنود وإضافة الجديد</small></span><ChevronLeft size={17}/></button>
         <button className="setting-item" onClick={doSync}><span className="setting-icon"><RefreshCw size={21}/></span><span className="setting-copy"><b>المزامنة والنسخ الاحتياطي</b><small>{online?'متصل':'غير متصل'} • {pending} معلّقة {lastSync&&`• آخر مزامنة ${lastSync}`}</small></span><ChevronLeft size={17}/></button>

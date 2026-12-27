@@ -398,7 +398,7 @@
  .office-month-amount{text-align:right;width:100%;padding-inline-start:54px}
  .office-month-client>strong{white-space:normal;text-align:left;flex-shrink:0}
 }
-@media(max-width:779px){.bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr))}.bottom-nav button{min-width:0;font-size:9px}.bottom-nav button span{line-height:1.2;text-align:center;max-width:100%;white-space:normal;overflow-wrap:anywhere}.bottom-nav button svg{width:19px;height:19px}}
+@media(max-width:779px){.bottom-nav{grid-template-columns:repeat(7,minmax(0,1fr))}.bottom-nav button{min-width:0;font-size:9px}.bottom-nav button span{line-height:1.2;text-align:center;max-width:100%;white-space:normal;overflow-wrap:anywhere}.bottom-nav button svg{width:19px;height:19px}}
 @media(max-width:360px){.bottom-nav button{font-size:8px}.bottom-nav button svg{width:17px;height:17px}}
 
 
@@ -473,18 +473,18 @@
 .bottom-nav{isolation:isolate;--nav-ease:cubic-bezier(.22,.85,.22,1)}
 .bottom-nav::before{
   content:"";position:absolute;z-index:2;pointer-events:none;
-  top:0;width:calc(16.666667% - 18px);height:3px;
+  top:0;width:calc(14.285714% - 18px);height:3px;
   right:9px;border-radius:0 0 6px 6px;
   background:linear-gradient(90deg,#9d7240,#e0c38c,#9d7240);
   box-shadow:0 3px 12px rgba(184,149,98,.42);
   transition:right .38s var(--nav-ease),width .38s var(--nav-ease);
 }
 .bottom-nav[data-active="0"]::before{right:9px}
-.bottom-nav[data-active="1"]::before{right:calc(16.666667% + 9px)}
-.bottom-nav[data-active="2"]::before{right:calc(33.333333% + 9px)}
-.bottom-nav[data-active="3"]::before{right:calc(50% + 9px)}
-.bottom-nav[data-active="4"]::before{right:calc(66.666667% + 9px)}
-.bottom-nav[data-active="5"]::before{right:calc(83.333333% + 9px)}
+.bottom-nav[data-active="1"]::before{right:calc(14.285714% + 9px)}
+.bottom-nav[data-active="2"]::before{right:calc(28.571429% + 9px)}
+.bottom-nav[data-active="3"]::before{right:calc(42.857143% + 9px)}
+.bottom-nav[data-active="4"]::before{right:calc(57.142857% + 9px)}
+.bottom-nav[data-active="5"]::before{right:calc(71.428571% + 9px)}
 .bottom-nav button.selected::before{display:none}
 .bottom-nav button{isolation:isolate;min-width:0;transition:color .3s ease}
 .bottom-nav .bottom-nav-icon{
@@ -519,7 +519,7 @@
   }
 }
 @media(max-width:779px){
-  .bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr));padding:6px 4px calc(7px + env(safe-area-inset-bottom));
+  .bottom-nav{grid-template-columns:repeat(7,minmax(0,1fr));padding:6px 4px calc(7px + env(safe-area-inset-bottom));
     min-height:calc(78px + env(safe-area-inset-bottom));
     background:rgba(255,255,255,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
   .bottom-nav button{gap:3px;padding:4px 1px 2px;font-size:clamp(8px,2.1vw,11px);min-height:61px}
@@ -723,3 +723,6 @@
 /* Fit the financial report to html2pdf's printable A4 width; a fixed 794px
    sheet is wider than the export container once PDF margins are applied. */
 .html2pdf__container .financial-report-document{width:100%;min-height:0;padding:16px 12px}
+
+.bottom-nav[data-active="6"]::before{right:calc(85.714286% + 9px)}
+@media(min-width:780px){.sidebar .desktop-nav[data-active="6"]{--desktop-nav-index:6}}

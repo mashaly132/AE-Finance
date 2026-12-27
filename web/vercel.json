@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/((?!assets/|icons/|sw\\.js$|manifest\\.webmanifest$|office-logo\\.png$).*)",
+      "source": "/((?!api/|assets/|icons/|sw\\.js$|manifest\\.webmanifest$|office-logo\\.png$).*)",
       "destination": "/index.html"
     }
   ],
@@ -32,5 +32,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/takeoff-ai.js": {
+      "maxDuration": 90
+    }
+  }
 }

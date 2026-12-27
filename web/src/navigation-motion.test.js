@@ -9,7 +9,7 @@ test('page reveal is keyed to navigation and client selection, not data refreshe
   assert.match(jsx,/key=\{pageViewKey\} className="page-entry"/);
   assert.match(jsx,/data-page=\{pageViewKey\}/);
 });
-test('mobile navigation retains six labeled accessible buttons and active state',async()=>{
+test('mobile navigation retains seven labeled accessible buttons and active state',async()=>{
   const jsx=await read('./main.jsx');
   assert.match(jsx,/className="bottom-nav" aria-label="تنقل الموبايل" data-active=\{tab\}/);
   assert.match(jsx,/className="bottom-nav-icon" aria-hidden="true"/);
@@ -20,12 +20,12 @@ test('animation avoids PDF print transforms and respects reduced motion',async()
   const css=await read('./style.css');
   assert.match(css,/AE-FINANCE-PAGE-MOTION/);
   assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
-  assert.match(css,/\.bottom-nav\[data-active="5"\]::before/);
+  assert.match(css,/\.bottom-nav\[data-active="6"\]::before/);
   assert.match(css,/@media print\{\s*\.page-entry/);
   assert.match(css,/\.page-entry>:not\(\.print-container\)/);
 });
 
-test('desktop navigation has a shared sliding highlight, animated icon and six positions',async()=>{
+test('desktop navigation has a shared sliding highlight, animated icon and seven positions',async()=>{
   const jsx=await read('./main.jsx');
   const css=await read('./style.css');
   assert.match(jsx,/className="desktop-nav" aria-label="التنقل الرئيسي" data-active=\{tab\}/);
@@ -37,7 +37,7 @@ test('desktop navigation has a shared sliding highlight, animated icon and six p
   assert.match(css,/aeDesktopNavIconPop/);
   assert.match(css,/--desktop-nav-row:54px/);
   assert.match(css,/--desktop-nav-gap:8px/);
-  for(let i=0;i<6;i++)assert.ok(css.includes(`data-active="${i}"]{--desktop-nav-index:${i}`));
+  for(let i=0;i<7;i++)assert.ok(css.includes(`data-active="${i}"]{--desktop-nav-index:${i}`));
 });
 test('desktop motion respects reduced motion and does not change mobile navigation',async()=>{
   const css=await read('./style.css');
