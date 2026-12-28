@@ -14,7 +14,8 @@
     "test:pwa": "node --test src/pwa.test.js",
     "test:sync": "node --test src/sync-safety.test.js",
     "test:navigation": "node --test src/navigation-motion.test.js",
-    "test:takeoff": "node --test src/takeoff-model.test.js src/takeoff-sources.test.js"
+    "test:takeoff": "node --test src/takeoff-model.test.js src/takeoff-sources.test.js tests/takeoff-ai.test.js",
+    "test:takeoff-live": "node scripts/verify-takeoff-ai.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.57.0",

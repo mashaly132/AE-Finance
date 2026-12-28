@@ -35,7 +35,7 @@
   ],
   "functions": {
     "api/takeoff-ai.js": {
-      "maxDuration": 90
+      "maxDuration": 150
     }
   }
 }

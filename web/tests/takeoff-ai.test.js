@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {analyzeWithFallback,configuredProviders,models} from '../lib/takeoff-ai-providers.js';
+const env={GEMINI_API_KEY:'fake-gemini',CLOUDFLARE_ACCOUNT_ID:'0123456789abcdef0123456789abcdef',CLOUDFLARE_AI_TOKEN:'fake-cloudflare'};
+const body={kind:'plan',height:3,construction:'طوب أحمر',image:'data:image/jpeg;base64,AAAA'};
+const result={rooms:[{name:'غرفة',length:4,width:3,shape:'rectangle',source:'4 m × 3 m'}],observations:[{room:'غرفة',trade:'أرضيات',description:'تشطيب مرئي',evidence:'صورة'}],missing:[]};
+const response=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers});
+const gemini=()=>response({candidates:[{finishReason:'STOP',content:{parts:[{text:'not final',thought:true},{text:JSON.stringify(result)}]}}]});
+const cf=()=>response({success:true,result:{choices:[{message:{content:JSON.stringify(result)}}]}});
+test('configured status never includes secrets; Gemini can work without Cloudflare',()=>{
+ assert.deepEqual(configuredProviders(env),{gemini:true,cloudflare:true});
+ assert.deepEqual(configuredProviders({GEMINI_API_KEY:'x'}),{gemini:true,cloudflare:false});
+});
+test('primary Gemini gets image, secure header, plan context, JSON schema; CF not called',async()=>{
+ let calls=0;
+ const outcome=await analyzeWithFallback(body,{env,fetcher:async(url,opts)=>{
+  calls++;
+  assert.ok(url.endsWith('/'+models.gemini.plan+':generateContent'));assert.ok(!url.includes(env.GEMINI_API_KEY));
+  assert.equal(opts.headers['x-goog-api-key'],env.GEMINI_API_KEY);
+  const p=JSON.parse(opts.body);assert.equal(p.contents[0].parts[1].inlineData.data,'AAAA');assert.match(p.contents[0].parts[0].text,/3 m/);assert.match(p.contents[0].parts[0].text,/طوب أحمر/);
+  assert.equal(p.generationConfig.responseMimeType,'application/json');assert.ok(p.generationConfig.responseJsonSchema);return gemini();
+ }});
+ assert.equal(calls,1);assert.equal(outcome.status,200);assert.equal(outcome.body.provider,'gemini');assert.equal(outcome.body.rooms[0].length,4);
+});
+test('Gemini 429 falls back once to CF, with cooldown for subsequent files',async()=>{
+ let calls=[];
+ const outcome=await analyzeWithFallback({...body,kind:'render'},{env,fetcher:async(url,opts)=>{
+  calls.push(url);
+  if(url.includes('googleapis')){assert.ok(url.includes(models.gemini.render));return response({error:{status:'RESOURCE_EXHAUSTED'}},429,{'Retry-After':'15'});}
+  const p=JSON.parse(opts.body);assert.equal(p.messages[1].content[1].image_url.url,body.image);return cf();
+ }});
+ assert.equal(calls.length,2);assert.equal(outcome.status,200);assert.equal(outcome.body.provider,'cloudflare');assert.equal(outcome.body.cooldowns.gemini,30);assert.deepEqual(outcome.body.rooms,[]);
+});
+test('skip blocked engine within a batch',async()=>{
+ let calls=0;
+ const outcome=await analyzeWithFallback({...body,skipProviders:['gemini']},{env,fetcher:async url=>{calls++;assert.ok(url.includes('cloudflare'));return cf();}});
+ assert.equal(calls,1);assert.equal(outcome.body.provider,'cloudflare');
+});
+test('both limited: Cloudflare 4006 classified correctly; stop with 429',async()=>{
+ const outcome=await analyzeWithFallback(body,{env,fetcher:async url=>url.includes('googleapis')?response({error:{status:'RESOURCE_EXHAUSTED',details:[{violations:[{quotaId:'RequestsPerDay'}]}]}},429):response({success:false,errors:[{code:4006}]},429)});
+ assert.equal(outcome.status,429);assert.match(outcome.body.error,/Cloudflare: الحصة اليومية/);assert.match(outcome.body.error,/Gemini: الحصة اليومية/);assert.equal(outcome.body.cooldowns.cloudflare,86400);
+});
+test('malformed Gemini result falls back, without treating invalid output as success',async()=>{
+ const outcome=await analyzeWithFallback(body,{env,fetcher:async url=>url.includes('googleapis')?response({candidates:[{content:{parts:[{text:'{}'}]}}]}):cf()});
+ assert.equal(outcome.body.provider,'cloudflare');
+});
+test('blocked results do not trigger a second provider',async()=>{
+ let calls=0;const outcome=await analyzeWithFallback(body,{env,fetcher:async()=>{calls++;return response({promptFeedback:{blockReason:'SAFETY'}});}});
+ assert.equal(calls,1);assert.equal(outcome.status,422);
+});
+test('Gemini-only setup returns structured results',async()=>{
+ const outcome=await analyzeWithFallback(body,{env:{GEMINI_API_KEY:'fake'},fetcher:async()=>gemini()});
+ assert.equal(outcome.status,200);assert.equal(outcome.body.provider,'gemini');
+});
+test('provider temporary network failure falls back; absent providers fail safely',async()=>{
+ const outcome=await analyzeWithFallback(body,{env,fetcher:async url=>{if(url.includes('googleapis'))throw Error('network');return cf();}});
+ assert.equal(outcome.body.provider,'cloudflare');
+ assert.equal((await analyzeWithFallback(body,{env:{}})).status,503);
+});
+test('office route preserves required authentication and member access',async()=>{
+ const {default:handler}=await import('../api/takeoff-ai.js');
+ const original=globalThis.fetch;const origEnv={...process.env};
+ process.env.VITE_SUPABASE_URL='https://example.invalid';process.env.VITE_SUPABASE_PUBLISHABLE_KEY='mock';process.env.GEMINI_API_KEY='fake';
+ let membership=false,providerCalls=0;
+ globalThis.fetch=async url=>{
+  if(url.includes('/auth/v1/user'))return response({id:'member'});
+  if(url.includes('/office_members'))return response(membership?[{user_id:'member'}]:[]);
+  providerCalls++;return gemini();
+ };
+ async function invoke(auth,requestBody){const r={};await handler({method:'POST',headers:{authorization:auth},body:requestBody},{setHeader(){},status(n){r.status=n;return this;},json(x){r.body=x;return this;}});return r;}
+ try{
+  assert.equal((await invoke('',body)).status,401);
+  assert.equal((await invoke('Bearer mock-token',body)).status,403);
+  membership=true;
+  const status=await invoke('Bearer mock-token',{action:'status'});
+  assert.equal(status.body.providers.gemini,true);assert.equal(providerCalls,0);
+  assert.equal((await invoke('Bearer mock-token',{...body,image:'invalid'})).status,400);
+  assert.equal((await invoke('Bearer mock-token',body)).status,200);
+  assert.equal(providerCalls,1);
+ }finally{globalThis.fetch=original;for(const k of ['VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY','GEMINI_API_KEY']){if(origEnv[k]===undefined)delete process.env[k];else process.env[k]=origEnv[k];}}
+});
