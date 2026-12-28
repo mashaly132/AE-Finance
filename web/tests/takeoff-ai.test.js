@@ -86,8 +86,18 @@ test('render uses available Gemini model after upstream 503, not after quota',as
   calls.push(url);
   return url.includes(models.gemini.render)?response({error:{status:'UNAVAILABLE'}},503):gemini();
  }});
- assert.equal(out.status,200);assert.equal(out.body.provider,'gemini');assert.equal(out.body.model,models.gemini.plan);assert.equal(out.body.geminiRenderAlternate,true);assert.equal(calls.length,2);
+ assert.equal(out.status,200);assert.equal(out.body.provider,'gemini');assert.equal(out.body.model,models.gemini.plan);assert.equal(out.body.geminiAlternate,true);assert.equal(calls.length,2);
  calls=[];
- const next=await analyzeWithFallback({...body,kind:'render',preferGeminiRenderAlternate:true},{env,fetcher:async(url)=>{calls.push(url);return gemini();}});
+ const next=await analyzeWithFallback({...body,kind:'render',preferGeminiAlternate:true},{env,fetcher:async(url)=>{calls.push(url);return gemini();}});
  assert.equal(next.status,200);assert.equal(calls.length,1);assert.ok(calls[0].includes(models.gemini.plan));
+});
+
+test('plan switches to alternate Gemini vision model on temporary failure, retains plan output',async()=>{
+ const calls=[];
+ const out=await analyzeWithFallback(body,{env,fetcher:async (url,options)=>{
+  calls.push(url);
+  if(url.includes(models.gemini.plan))return response({error:{status:'UNAVAILABLE'}},503);
+  assert.ok(url.includes(models.gemini.render));const p=JSON.parse(options.body);assert.equal(p.generationConfig.mediaResolution,'MEDIA_RESOLUTION_HIGH');return gemini();
+ }});
+ assert.equal(out.status,200);assert.equal(out.body.model,models.gemini.render);assert.equal(out.body.rooms[0].width,3);assert.equal(calls.length,2);
 });
