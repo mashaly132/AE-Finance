@@ -146,12 +146,17 @@ export function markerPosition(m,calibration){
  const distance=Math.hypot((b.x-a.x)*aspect,b.y-a.y);if(distance<.0001)return null;
  const factor=metres*1000/distance;return {x:round((m.x-a.x)*aspect*factor),y:round((a.y-m.y)*factor)};
 }
-export function makeOverlayDxf(markers,calibration,sourceId){
+export function makeOverlayDxf(markers,calibration,sourceId,routes=[]){
  const p=[],put=(a,b)=>p.push(String(a),String(b));put(0,'SECTION');put(2,'HEADER');put(9,'$ACADVER');put(1,'AC1015');put(9,'$INSUNITS');put(70,4);put(0,'ENDSEC');put(0,'SECTION');put(2,'ENTITIES');
  for(const m of markers.filter(x=>x.sourceId===sourceId)){
   const pos=markerPosition(m,calibration);if(!pos)continue;const layer=disciplines.some(d=>d.id===m.discipline)?m.discipline:'AR';
   put(0,'CIRCLE');put(8,layer);put(10,pos.x);put(20,pos.y);put(30,0);put(40,70);
   put(0,'TEXT');put(8,layer);put(10,pos.x+90);put(20,pos.y);put(30,0);put(40,100);put(1,annotationCode(layer,m.symbol));
+ }
+ for(const route of routes.filter(r=>r.sourceId===sourceId)){
+  const pts=(route.points||[]).map(x=>markerPosition(x,calibration));if(pts.length<2||pts.some(x=>!x))continue;
+  const layer=disciplines.some(d=>d.id===route.discipline)?route.discipline+'_ROUTE':'ROUTE';
+  for(let i=1;i<pts.length;i++){put(0,'LINE');put(8,layer);put(10,pts[i-1].x);put(20,pts[i-1].y);put(30,0);put(11,pts[i].x);put(21,pts[i].y);put(31,0);}
  }
  put(0,'ENDSEC');put(0,'EOF');return p.join('\r\n')+'\r\n';
 }
