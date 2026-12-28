@@ -141,3 +141,12 @@ test('browser retry is bounded, honors cancellation and never repeats quota',asy
  calls=0;await assert.rejects(()=>retryTransientAnalysis(async()=>{calls++;throw Object.assign(Error('quota'),{status:429,code:'rate_limit',retryAfter:20});},{wait:async()=>{}}));assert.equal(calls,1);
  calls=0;let stop=false;await assert.rejects(()=>retryTransientAnalysis(async()=>{calls++;throw transient;},{shouldStop:()=>stop,wait:async()=>{stop=true;}}));assert.equal(calls,1);
 });
+
+test('optional plan layout produces review-only markers and filters out invalid coordinates',async()=>{
+ const annotations=[{discipline:'EL',symbol:1,x:.25,y:.4,room:'Bedroom',note:'Proposed socket'},{discipline:'EL',symbol:99,x:.2,y:.4},{discipline:'PL',symbol:0,x:1.5,y:.4}];
+ const out=await analyzeWithFallback({...body,purpose:'layout'},{env,fetcher:async(url,opts)=>{
+  const p=JSON.parse(opts.body);assert.ok(p.generationConfig.responseJsonSchema.properties.annotations);
+  return response({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({annotations,missing:[]})}]}}]});
+ }});
+ assert.equal(out.status,200);assert.equal(out.body.annotations.length,1);assert.deepEqual(out.body.rooms,[]);assert.deepEqual(out.body.observations,[]);
+});
