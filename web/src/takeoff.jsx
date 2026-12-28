@@ -71,13 +71,14 @@ export default function Takeoff({userId,clients=[]}){
   }catch(e){if(mounted.current)setError(e.message);}finally{operation.current=false;if(mounted.current)setBusy('');}
  }
  async function analyze(sourcesToAnalyze){
-  if(restoring||operation.current||!sourcesToAnalyze.length)return;operation.current=true;stopQueue.current=false;setError('');setNotice('');setBusy('تحليل الملفات…');setQueue({done:0,failed:0,attempted:0,total:sourcesToAnalyze.length});const failures=[],cooldowns={plan:{},render:{}},providerCounts={};
+  if(restoring||operation.current||!sourcesToAnalyze.length)return;operation.current=true;stopQueue.current=false;setError('');setNotice('');setBusy('تحليل الملفات…');setQueue({done:0,failed:0,attempted:0,total:sourcesToAnalyze.length});const failures=[],cooldowns={plan:{},render:{}},providerCounts={};let preferGeminiRenderAlternate=false;
   try{
    const ordered=[...sourcesToAnalyze].sort((a,b)=>Number(b.kind==='plan')-Number(a.kind==='plan'));
    const outcome=await analyzeQueue(ordered,{shouldStop:()=>!mounted.current||stopQueue.current,
     analyze:async source=>{
      const blocked=cooldowns[source.kind],skipProviders=Object.keys(blocked).filter(p=>blocked[p]>Date.now());
-     const result=await api({kind:source.kind,image:await toDataURL(source.blob),height:draft.height,construction:draft.construction,skipProviders});
+     const result=await api({kind:source.kind,image:await toDataURL(source.blob),height:draft.height,construction:draft.construction,skipProviders,preferGeminiRenderAlternate});
+     if(result.geminiRenderAlternate)preferGeminiRenderAlternate=true;
      for(const p of ['gemini','cloudflare']){const seconds=Number(result.cooldowns?.[p]);if(seconds>0)blocked[p]=Date.now()+Math.min(seconds,86400)*1000;}
      if(providerNames[result.provider])providerCounts[result.provider]=(providerCounts[result.provider]||0)+1;
      return result;

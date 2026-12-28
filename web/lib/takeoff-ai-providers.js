@@ -59,14 +59,14 @@ function providerFailure(provider,model,response,data){
  if(status===400)return new ProviderError(provider,'configuration',503);
  return new ProviderError(provider,'unavailable',503,retry);
 }
-export async function callProvider(provider,body,{env=process.env,fetcher=fetch}={}){
- const isPlan=body.kind==='plan',model=models[provider][body.kind],prompt=promptFor(body);
+export async function callProvider(provider,body,{env=process.env,fetcher=fetch,useGeminiRenderAlternate=false}={}){
+ const isPlan=body.kind==='plan',alternate=provider==='gemini'&&!isPlan&&useGeminiRenderAlternate,model=alternate?models.gemini.plan:models[provider][body.kind],prompt=promptFor(body);
  let response,data,raw;
  try{
   if(provider==='gemini'){
    response=await fetcher('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
     method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY.trim(),'Content-Type':'application/json'},
-    body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:prompt},{inlineData:{mimeType:'image/jpeg',data:body.image.split(',')[1]}}]}],generationConfig:{candidateCount:1,maxOutputTokens:isPlan?6500:2400,thinkingConfig:{thinkingLevel:isPlan?'LOW':'MINIMAL'},mediaResolution:isPlan?'MEDIA_RESOLUTION_HIGH':'MEDIA_RESOLUTION_MEDIUM',responseMimeType:'application/json',responseJsonSchema:schema}}),
+    body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:prompt},{inlineData:{mimeType:'image/jpeg',data:body.image.split(',')[1]}}]}],generationConfig:{candidateCount:1,maxOutputTokens:isPlan?6500:alternate?3000:2400,thinkingConfig:{thinkingLevel:isPlan||alternate?'LOW':'MINIMAL'},mediaResolution:isPlan?'MEDIA_RESOLUTION_HIGH':'MEDIA_RESOLUTION_MEDIUM',responseMimeType:'application/json',responseJsonSchema:schema}}),
     signal:AbortSignal.timeout(50000)
    });
    data=await response.json().catch(()=>null);
@@ -116,8 +116,16 @@ export async function analyzeWithFallback(body,{env=process.env,fetcher=fetch}={
   if(!available[p])continue;
   if(skip.has(p)){failures.push({provider:p,reason:'rate_limit',status:429});continue;}
   try{
-   const result=await callProvider(p,body,{env,fetcher});
-   return {status:200,body:{...result,cooldowns}};
+   const preferAlternate=p==='gemini'&&body.kind==='render'&&body.preferGeminiRenderAlternate===true;
+   let result;
+   try{result=await callProvider(p,body,{env,fetcher,useGeminiRenderAlternate:preferAlternate});}
+   catch(e){
+    // A genuinely unavailable render model may use the other free vision model.
+    // Do not cycle models to work around quota or content-policy rejections.
+    if(p!=='gemini'||body.kind!=='render'||preferAlternate||!['unavailable','output'].includes(e?.reason))throw e;
+    result=await callProvider(p,body,{env,fetcher,useGeminiRenderAlternate:true});
+   }
+   return {status:200,body:{...result,cooldowns,geminiRenderAlternate:p==='gemini'&&body.kind==='render'&&result.model===models.gemini.plan}};
   }catch(e){
    const failure=e instanceof ProviderError?e:new ProviderError(p,'unavailable');
    failures.push(failure);

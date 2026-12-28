@@ -79,3 +79,15 @@ test('office route preserves required authentication and member access',async()=
   assert.equal(providerCalls,1);
  }finally{globalThis.fetch=original;for(const k of ['VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY','GEMINI_API_KEY']){if(origEnv[k]===undefined)delete process.env[k];else process.env[k]=origEnv[k];}}
 });
+
+test('render uses available Gemini model after upstream 503, not after quota',async()=>{
+ let calls=[];
+ const out=await analyzeWithFallback({...body,kind:'render'},{env,fetcher:async(url)=>{
+  calls.push(url);
+  return url.includes(models.gemini.render)?response({error:{status:'UNAVAILABLE'}},503):gemini();
+ }});
+ assert.equal(out.status,200);assert.equal(out.body.provider,'gemini');assert.equal(out.body.model,models.gemini.plan);assert.equal(out.body.geminiRenderAlternate,true);assert.equal(calls.length,2);
+ calls=[];
+ const next=await analyzeWithFallback({...body,kind:'render',preferGeminiRenderAlternate:true},{env,fetcher:async(url)=>{calls.push(url);return gemini();}});
+ assert.equal(next.status,200);assert.equal(calls.length,1);assert.ok(calls[0].includes(models.gemini.plan));
+});
