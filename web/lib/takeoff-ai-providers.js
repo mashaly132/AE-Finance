@@ -21,15 +21,31 @@ const schema=schemaObject({
  observations:schemaArray(schemaObject({room:string,trade:string,description:string,evidence:string})),
  missing:schemaArray(string)
 });
-function normalize(raw,kind){
- const p=typeof raw==='string'?JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,'')):raw;
- if(!p||typeof p!=='object'||!Array.isArray(p.rooms)||!Array.isArray(p.observations)||!Array.isArray(p.missing))throw Error('Invalid structured output');
+function parseFinal(raw){
+ // Some OpenAI-compatible endpoints return a list of typed final-text parts.
+ if(Array.isArray(raw))raw=raw.filter(x=>x?.type==='text'||x?.type==='output_text').map(x=>typeof x.text==='string'?x.text:'').join('');
+ if(typeof raw!=='string')return raw;
+ const text=raw.trim().replace(/^﻿/,'');
+ try{return JSON.parse(text);}catch{}
+ // Accept a single explicitly fenced JSON object, even with an introductory sentence.
+ const blocks=[...text.matchAll(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/gi)];
+ if(blocks.length===1)return JSON.parse(blocks[0][1]);
+ throw Error('Invalid JSON');
+}
+function normalize(raw,kind,provider){
+ const p=parseFinal(raw);
+ if(!p||typeof p!=='object'||Array.isArray(p)||!Array.isArray(p.observations))throw Error('Invalid structured output');
+ // Renders should never supply measurements. Permit omitted empty arrays from CF only;
+ // plans still require rooms and explicit measured-dimension fields.
+ const renderOnly=kind==='render'&&provider==='cloudflare';
+ if((!Array.isArray(p.rooms)&&!(renderOnly&&p.rooms===undefined))||(!Array.isArray(p.missing)&&!(renderOnly&&p.missing===undefined)))throw Error('Invalid structured output');
+
  const clean=x=>typeof x==='string'?x.slice(0,400):'';
  const dim=x=>typeof x==='number'&&Number.isFinite(x)&&x>0&&x<200?x:null;
  const rooms=kind==='plan'?p.rooms.slice(0,40).filter(x=>x&&typeof x==='object'&&clean(x.name)).map(x=>({name:clean(x.name),length:dim(x.length),width:dim(x.width),shape:x.shape==='rectangle'?'rectangle':'irregular',source:clean(x.source)})):[];
  const observations=p.observations.slice(0,40).filter(x=>x&&typeof x==='object'&&clean(x.description)).map(x=>({room:clean(x.room),trade:clean(x.trade),description:clean(x.description),evidence:clean(x.evidence)}));
- const missing=p.missing.slice(0,30).map(clean).filter(Boolean);
- if(!rooms.length&&!observations.length&&!missing.length)missing.push('لم يتم استخراج بيانات واضحة؛ راجع الملف يدوياً.');
+ const missing=(p.missing??[]).slice(0,30).map(clean).filter(Boolean);
+ if(!rooms.length&&!observations.length&&!missing.length)throw Error('Empty structured output');
  return {rooms,observations,missing};
 }
 class ProviderError extends Error{
@@ -61,7 +77,7 @@ function providerFailure(provider,model,response,data){
 }
 export async function callProvider(provider,body,{env=process.env,fetcher=fetch,useGeminiAlternate=false}={}){
  const isPlan=body.kind==='plan',alternate=provider==='gemini'&&useGeminiAlternate,model=alternate?models.gemini[isPlan?'render':'plan']:models[provider][body.kind],prompt=promptFor(body);
- let response,data,raw;
+ let response,data,raw,finishReason;
  try{
   if(provider==='gemini'){
    response=await fetcher('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
@@ -72,20 +88,24 @@ export async function callProvider(provider,body,{env=process.env,fetcher=fetch,
    data=await response.json().catch(()=>null);
    if(!response.ok||data?.error)throw providerFailure(provider,model,response,data);
    const candidate=data?.candidates?.[0];
+   finishReason=candidate?.finishReason;
    if(data?.promptFeedback?.blockReason||['SAFETY','RECITATION','PROHIBITED_CONTENT','BLOCKLIST','SPII','IMAGE_SAFETY'].includes(candidate?.finishReason))throw new ProviderError(provider,'blocked',422);
    if(candidate?.finishReason==='MAX_TOKENS')throw new ProviderError(provider,'output',502);
    raw=candidate?.content?.parts?.filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('');
   }else{
    response=await fetcher('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/'+model,{
     method:'POST',headers:{Authorization:'Bearer '+env.CLOUDFLARE_AI_TOKEN,'Content-Type':'application/json'},
-    body:JSON.stringify({messages:[{role:'system',content:system},{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:body.image}}]}],max_completion_tokens:isPlan?3500:1600,...(isPlan?{reasoning_effort:'low'}:{}),temperature:0.1,response_format:{type:'json_object'},store:false}),
+    body:JSON.stringify({messages:[{role:'system',content:system},{role:'user',content:[{type:'text',text:prompt+' Return exactly these JSON keys: rooms, observations, missing. Use empty arrays for absent entries. Each observation includes room, trade, description, evidence; keep each description and evidence under 90 characters.'},{type:'image_url',image_url:{url:body.image}}]}],max_completion_tokens:isPlan?3500:2800,...(isPlan?{reasoning_effort:'low'}:{chat_template_kwargs:{enable_thinking:false}}),temperature:0.1,response_format:{type:'json_object'},store:false}),
     signal:AbortSignal.timeout(50000)
    });
    data=await response.json().catch(()=>null);
    if(!response.ok||data?.success===false)throw providerFailure(provider,model,response,data);
    const result=data?.result||data;
-   if(result?.choices?.[0]?.finish_reason==='content_filter')throw new ProviderError(provider,'blocked',422);
-   raw=result?.choices?.[0]?.message?.content??result?.response;
+   const choice=result?.choices?.[0];
+   finishReason=choice?.finish_reason;
+   if(finishReason==='content_filter'||choice?.message?.refusal)throw new ProviderError(provider,'blocked',422);
+   if(finishReason==='length')throw new ProviderError(provider,'output',502);
+   raw=choice?.message?.content??result?.response??(Array.isArray(result?.observations)?result:undefined);
   }
  }catch(e){
   if(e instanceof ProviderError)throw e;
@@ -93,11 +113,11 @@ export async function callProvider(provider,body,{env=process.env,fetcher=fetch,
   throw new ProviderError(provider,'unavailable',503);
  }
  try{
-  const result=normalize(raw,body.kind);
+  const result=normalize(raw,body.kind,provider);
   console.info('takeoff provider succeeded',{provider,model,rooms:result.rooms.length,observations:result.observations.length});
   return {...result,provider,model};
  }catch{
-  console.warn('takeoff provider invalid output',{provider,model});
+  console.warn('takeoff provider invalid output',{provider,model,finishReason:typeof finishReason==='string'&&/^[a-zA-Z_]{1,32}$/.test(finishReason)?finishReason:undefined,contentType:Array.isArray(raw)?'array':typeof raw,contentLength:typeof raw==='string'?raw.length:undefined});
   throw new ProviderError(provider,'output',502);
  }
 }
@@ -138,5 +158,10 @@ export async function analyzeWithFallback(body,{env=process.env,fetcher=fetch}={
  if(!failures.length)return {status:503,body:{error:'اربط Gemini أو Cloudflare من إعدادات السيرفر.',code:'configuration'}};
  const detail=failures.map(e=>names[e.provider]+': '+reasonText[e.reason]).join(' — ');
  const status=failures.some(e=>e.status===429)?429:failures.every(e=>e.status===502)?502:503;
- return {status,body:{error:detail+'. '+(status===429?'تم إيقاف التحليل؛ استكمل الملفات غير المحللة لاحقاً.':'يمكنك إعادة المحاولة أو مراجعة الربط أو استكمال القياسات يدوياً.'),code:status===429?'rate_limit':status===502?'output':'unavailable',cooldowns}};
+ // A bounded client-side retry is allowed only for genuine temporary service
+ // failures, not quota, rejected content, or configuration errors.
+ const temporary=failures.some(e=>e.reason==='unavailable')&&failures.every(e=>['unavailable','output'].includes(e.reason));
+ const delay=temporary?Math.max(20,...failures.map(e=>e.retryAfter??0)):0;
+ const retryAfter=delay>0&&delay<=60?delay:null;
+ return {status,body:{retryAfter,error:detail+'. '+(status===429?'تم إيقاف التحليل؛ استكمل الملفات غير المحللة لاحقاً.':'يمكنك إعادة المحاولة أو مراجعة الربط أو استكمال القياسات يدوياً.'),code:status===429?'rate_limit':status===502?'output':'unavailable',cooldowns}};
 }

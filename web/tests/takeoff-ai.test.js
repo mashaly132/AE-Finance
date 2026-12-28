@@ -101,3 +101,43 @@ test('plan switches to alternate Gemini vision model on temporary failure, retai
  }});
  assert.equal(out.status,200);assert.equal(out.body.model,models.gemini.render);assert.equal(out.body.rooms[0].width,3);assert.equal(calls.length,2);
 });
+
+test('Cloudflare render disables thinking, reserves output budget and accepts typed fenced final text',async()=>{
+ const payload={observations:result.observations};
+ const out=await analyzeWithFallback({...body,kind:'render'},{env:{...env,GEMINI_API_KEY:undefined},fetcher:async(url,opts)=>{
+  const p=JSON.parse(opts.body);assert.equal(p.chat_template_kwargs.enable_thinking,false);assert.ok(p.max_completion_tokens>=2500);
+  return response({success:true,result:{choices:[{finish_reason:'stop',message:{reasoning_content:'do not use',content:[{type:'reasoning',text:'ignore'},{type:'text',text:'Result:\n```json\n'+JSON.stringify(payload)+'\n```'}]}}]}});
+ }});
+ assert.equal(out.status,200);assert.deepEqual(out.body.rooms,[]);assert.equal(out.body.observations.length,1);
+});
+test('truncated and empty output never counts as analyzed',async()=>{
+ for(const data of [
+  {result:{choices:[{finish_reason:'length',message:{content:JSON.stringify(result)}}]}},
+  {result:{choices:[{finish_reason:'stop',message:{content:JSON.stringify({rooms:[],observations:[],missing:[]})}}]}},
+  {result:{choices:[{finish_reason:'stop',message:{reasoning_content:JSON.stringify(result),content:null}}]}}
+ ]){
+  const out=await analyzeWithFallback({...body,kind:'render'},{env:{...env,GEMINI_API_KEY:undefined},fetcher:async()=>response(data)});
+  assert.equal(out.status,502);
+ }
+});
+test('503 plus invalid CF output advertises one short delayed retry; quota does not',async()=>{
+ const fetcher=async url=>url.includes('googleapis')?response({error:{status:'UNAVAILABLE'}},503):response({result:{response:'invalid'}});
+ const out=await analyzeWithFallback({...body,kind:'render'},{env,fetcher});
+ assert.equal(out.status,503);assert.equal(out.body.retryAfter,20);
+ const limited=await analyzeWithFallback(body,{env,fetcher:async url=>url.includes('googleapis')?response({error:{status:'RESOURCE_EXHAUSTED'}},429):response({result:{response:'invalid'}})});
+ assert.equal(limited.status,429);assert.equal(limited.body.retryAfter,null);
+});
+test('no retry advice when upstream asks for a long wait',async()=>{
+ const out=await analyzeWithFallback(body,{env,fetcher:async url=>url.includes('googleapis')?response({error:{status:'UNAVAILABLE'}},503,{'Retry-After':'300'}):response({result:{response:'invalid'}})});
+ assert.equal(out.body.retryAfter,null);
+});
+test('browser retry is bounded, honors cancellation and never repeats quota',async()=>{
+ const {retryTransientAnalysis}=await import('../src/takeoff-sources.js');
+ const transient=Object.assign(Error('overload'),{status:503,code:'unavailable',retryAfter:20});
+ let calls=0,waited=0;
+ const value=await retryTransientAnalysis(async()=>{if(++calls===1)throw transient;return 'ok';},{wait:async ms=>waited+=ms});
+ assert.equal(value,'ok');assert.equal(calls,2);assert.equal(waited,20000);
+ calls=0;await assert.rejects(()=>retryTransientAnalysis(async()=>{calls++;throw transient;},{wait:async()=>{}}));assert.equal(calls,2);
+ calls=0;await assert.rejects(()=>retryTransientAnalysis(async()=>{calls++;throw Object.assign(Error('quota'),{status:429,code:'rate_limit',retryAfter:20});},{wait:async()=>{}}));assert.equal(calls,1);
+ calls=0;let stop=false;await assert.rejects(()=>retryTransientAnalysis(async()=>{calls++;throw transient;},{shouldStop:()=>stop,wait:async()=>{stop=true;}}));assert.equal(calls,1);
+});

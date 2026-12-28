@@ -58,6 +58,18 @@ export async function importSources(files,kind,{onSource,onProgress=()=>{},onErr
  return {added,errors};
 }
 export function toDataURL(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('تعذر قراءة الصورة'));r.readAsDataURL(blob);});}
+// A single delayed retry; never loop on quota or authorization failures.
+export async function retryTransientAnalysis(analyze,{shouldStop=()=>false,onWait=()=>{},wait=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ try{return await analyze();}
+ catch(e){
+  const delay=Number(e.retryAfter);
+  if(e.status!==503||e.code!=='unavailable'||!Number.isFinite(delay)||delay<20||delay>60||shouldStop())throw e;
+  onWait(delay);
+  for(let sec=0;sec<delay;sec++){if(shouldStop())throw e;await wait(1000);}
+  if(shouldStop())throw e;
+  return await analyze();
+ }
+}
 export async function analyzeQueue(sources,{analyze,onProgress=()=>{},onSuccess=()=>{},onError=()=>{},shouldStop=()=>false}={}){
  let done=0,failed=0,attempted=0,halted=false;
  for(const source of sources){
@@ -92,3 +104,4 @@ export function saveSource(key,source,result=null){
  return sourceStore(store=>store.put({...record,draftKey:key,result}),'readwrite');
 }
 export const deleteSource=(key,id)=>sourceStore(store=>store.delete([key,id]),'readwrite');
+

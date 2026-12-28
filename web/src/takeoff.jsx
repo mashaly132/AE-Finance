@@ -4,7 +4,7 @@ import {supabase} from './data';
 import {loadOfficeLogo} from './brand';
 import {Button} from './components';
 import {geometry,buildBOQ,makeDxf,newRoom,newItem,num,trades,round,uid} from './takeoff-model';
-import {importSources,toDataURL,analyzeQueue,restoreSources,saveSource,deleteSource} from './takeoff-sources';
+import {importSources,toDataURL,analyzeQueue,retryTransientAnalysis,restoreSources,saveSource,deleteSource} from './takeoff-sources';
 import './takeoff.css';
 const providerNames={gemini:'Gemini',cloudflare:'Cloudflare'};
 const electricDefault={brand:'',series:'',color:'',discount:'0'};
@@ -77,7 +77,8 @@ export default function Takeoff({userId,clients=[]}){
    const outcome=await analyzeQueue(ordered,{shouldStop:()=>!mounted.current||stopQueue.current,
     analyze:async source=>{
      const blocked=cooldowns[source.kind],skipProviders=Object.keys(blocked).filter(p=>blocked[p]>Date.now());
-     const result=await api({kind:source.kind,image:await toDataURL(source.blob),height:draft.height,construction:draft.construction,skipProviders,preferGeminiAlternate:preferGeminiAlternate[source.kind]});
+     const image=await toDataURL(source.blob), request={kind:source.kind,image,height:draft.height,construction:draft.construction,skipProviders,preferGeminiAlternate:preferGeminiAlternate[source.kind]};
+     const result=await retryTransientAnalysis(()=>api(request),{shouldStop:()=>!mounted.current||stopQueue.current,onWait:seconds=>{if(mounted.current)setBusy('ازدحام مؤقت · إعادة المحاولة بعد '+seconds+' ثانية · '+source.name);}});
      if(result.provider==='gemini')preferGeminiAlternate[source.kind]=Boolean(result.geminiAlternate);
      for(const p of ['gemini','cloudflare']){const seconds=Number(result.cooldowns?.[p]);if(seconds>0)blocked[p]=Date.now()+Math.min(seconds,86400)*1000;}
      if(providerNames[result.provider])providerCounts[result.provider]=(providerCounts[result.provider]||0)+1;
