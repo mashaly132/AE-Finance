@@ -26,3 +26,9 @@
 - تحليل مستقل للتقدير المالي حسب الفراغ، يضم خانات المواد والمصنعيات، معاملات وهالك قابلة للتعديل، مصادر مؤرخة، ومجموعاً جزئياً للبنود المسعرة فقط. الأسعار المرجعية منشورات مصرية 2026 وليست عروض مقاول أو أسعار حية. القيم التي لا يوجد لها سعر مرجعي لا تُفترض. معاملات الاستهلاك والأطوال الافتراضية موازنات قابلة للتعديل وليست مواصفات تركيب، وتظل المقاسات والدوائر والأقطار والمقاطع حسب المختص.
 - Excel يتضمن معادلات ضرب الكمية في السعر وملخصات تجمع من ورقة التفاصيل، وتجميع الخامات ومراجع الأسعار. PDF يُقسم تحليل كل فراغ وصفحات تجميع المواد وافتراضات التسعير.
 - رسم خطوط المسارات على البلان مع معايرة طول أفقي وإدراجها في DXF، وتفاصيل موديولات الأرضيات والتجاليد والأسقف من الأبعاد المدخلة. لا تُفترض فتحات أو تنسيق الأحمال أو ميول الصرف من الصور.
+
+### Room-level electrical and plumbing layouts
+- Use the selected existing plan in **شوب دروينج الكهرباء والسباكة لكل فراغ**. Generate electrical and plumbing separately; the existing source analysis is kept and only a bounded room/finish summary is sent with the plan. Each discipline stores its own zones and points.
+- Review individual room crops. Point tags are numbered and linked to a short use/evidence schedule. Move, add or delete points from the preview; manually drawn points/routes remain editable in the general drawing editor. Re-generating one discipline replaces its AI suggestions for that page only.
+- Export either discipline as a branded landscape A3 PDF with a room register, room-level plans/schedules and missing-data list, or include them in the full drawing package. Existing calibrated DXF overlay export includes the proposed points and manually drawn routes.
+- Electrical locations are suggestions based on entrances and visible room use. Plumbing identifies fixture supply/waste connections on the plan; unknown concealed routes, shafts, dimensions, load calculations and installation specifications require engineering coordination. The sheets are review drafts, not construction approval.

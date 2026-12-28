@@ -150,3 +150,16 @@ test('optional plan layout produces review-only markers and filters out invalid 
  }});
  assert.equal(out.status,200);assert.equal(out.body.annotations.length,1);assert.deepEqual(out.body.rooms,[]);assert.deepEqual(out.body.observations,[]);
 });
+test('dedicated MEP mode sends room context and preserves valid per-room markers for both providers',async()=>{
+ const fixture={zones:[{id:'bath',name:'حمام',bounds:{x:.1,y:.1,w:.4,h:.4},note:'موضع ظاهر'}],annotations:[{zoneId:'bath',discipline:'PL',symbol:7,x:.3,y:.3,note:'صرف الحوض',evidence:'حوض ظاهر'}],missing:['موقع عمود الصرف غير ظاهر']};
+ const request={...body,purpose:'mep',mepGroup:'PL',context:{rooms:['حمام'],observations:[]}};
+ for(const provider of ['gemini','cloudflare']){
+  const outcome=await analyzeWithFallback(request,{env:provider==='gemini'?{GEMINI_API_KEY:'fake'}:{CLOUDFLARE_ACCOUNT_ID:env.CLOUDFLARE_ACCOUNT_ID,CLOUDFLARE_AI_TOKEN:'fake'},fetcher:async(url,opts)=>{
+   const input=JSON.parse(opts.body),prompt=provider==='gemini'?input.contents[0].parts[0].text:input.messages[1].content[0].text;
+   assert.match(prompt,/PLUMBING ONLY/);assert.match(prompt,/حمام/);
+   if(provider==='gemini'){assert.ok(input.generationConfig.responseJsonSchema.properties.zones);return response({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(fixture)}]}}]});}
+   return response({success:true,result:{choices:[{message:{content:JSON.stringify(fixture)}}]}});
+  }});
+  assert.equal(outcome.status,200);assert.equal(outcome.body.annotations[0].symbol,7);assert.equal(outcome.body.zones[0].name,'حمام');assert.equal(outcome.body.rooms.length,0);
+ }
+});

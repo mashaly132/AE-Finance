@@ -122,7 +122,7 @@ export function deriveEstimate(draft){
   }
   if(wet||cfg.waterproof===true){const wa=get('waterproofArea',area===null||g.perimeter===null?null:area+g.perimeter*factor.waterproofUp);per(r,'wp-material','العزل','waterproof',mul(wa,factor.waterproofKg),'مساحة الأرضية + ارتفاع الوزرة × المحيط؛ معامل النظام قابل للتعديل');labor(r,'wp-labor','العزل','waterproofLabor',wa,'مساحة العزل المقدرة');}
   const markerCount=(disc,codes)=>(draft.markers||[]).filter(m=>norm(m.room)===norm(r.name)&&m.discipline===disc&&codes.includes(m.symbol)).length;
-  const water=get('waterPoints',wet?markerCount('PL',[0,1])||(kind==='bath'?4:3):0),drain=get('drainPoints',wet?markerCount('PL',[2])||(kind==='bath'?3:2):0);
+  const water=get('waterPoints',wet?markerCount('PL',[0,1])||(kind==='bath'?4:3):0),drain=get('drainPoints',wet?markerCount('PL',[2,7])||(kind==='bath'?3:2):0);
   if(water===null||drain===null||water>0||drain>0){const measuredWater=traced(draft,r.name,'water'),measuredDrain=traced(draft,r.name,'drain'),waterLen=withWaste(measuredWater??mul(water,factor.waterM),factor.mepWaste),drainLen=withWaste(measuredDrain??mul(drain,factor.drainM),factor.mepWaste);
    per(r,'water-pipe','تأسيس السباكة','waterPipe',waterLen,measuredWater!==null?'طول المسار الأفقي المرسوم والمعاير × الهالك؛ أضف الأطوال الرأسية':'نقاط المياه × متوسط طول النقطة × الهالك؛ دون تحديد قطر');
    per(r,'drain-pipe','تأسيس السباكة','drainPipe',drainLen,measuredDrain!==null?'طول المسار الأفقي المرسوم والمعاير × الهالك؛ أضف الأطوال الرأسية':'نقاط الصرف × متوسط طول النقطة × الهالك؛ دون تحديد قطر');

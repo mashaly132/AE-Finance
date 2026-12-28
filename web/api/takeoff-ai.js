@@ -21,6 +21,7 @@ export default async function handler(req,res){
    return send(res,200,{configured:providers.gemini||providers.cloudflare,providers,models});
   }
   if(!['plan','render'].includes(body.kind)||typeof body.image!=='string'||body.image.length>3600000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(body.image))return send(res,400,{error:'الصورة غير صالحة أو كبيرة'});
+  if(body.purpose==='mep'&&(body.kind!=='plan'||!['EL','PL'].includes(body.mepGroup)))return send(res,400,{error:'اختر تخصص الكهرباء أو السباكة على بلان'});
   const result=await analyzeWithFallback(body);
   return send(res,result.status,result.body);
  }catch{

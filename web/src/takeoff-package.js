@@ -5,7 +5,7 @@ export const disciplines=[
  {id:'FL',title:'الأرضيات والوزرات',en:'Floor & skirting plan',color:'#926233',symbols:['F · خامة أرضية','SK · وزرة','TH · فاصل']},
  {id:'RCP',title:'الأسقف والإضاءة',en:'Reflected ceiling plan',color:'#76648a',symbols:['CL · سقف','SP · سبوت','LED · شريط','PD · وحدة معلقة']},
  {id:'EL',title:'توزيع الكهرباء',en:'Electrical points layout',color:'#b7622d',symbols:['S · مفتاح','SO · بريزة','TV · تلفزيون','DA · بيانات','AC · تكييف','DB · لوحة']},
- {id:'PL',title:'السباكة والعزل',en:'Plumbing & waterproofing',color:'#27798b',symbols:['CW · مياه باردة','HW · مياه ساخنة','FD · صرف أرضية','WC · مرحاض','B · حوض','SH · دش','WP · عزل']},
+ {id:'PL',title:'السباكة والعزل',en:'Plumbing & waterproofing',color:'#27798b',symbols:['CW · مياه باردة','HW · مياه ساخنة','FD · صرف أرضية','WC · مرحاض','B · حوض','SH · دش','WP · عزل','DW · صرف جهاز صحي']},
  {id:'HV',title:'التكييف والتهوية',en:'HVAC & ventilation',color:'#2e7861',symbols:['AC · وحدة داخلية','OU · وحدة خارجية','DR · صرف تكثيف','EX · شفاط']},
  {id:'JN',title:'النجارة والتجاليد',en:'Joinery & wall finishes',color:'#81594a',symbols:['DR · باب','WD · تجليد','CB · خزانة','PN · بانل','GL · زجاج']},
  {id:'FF',title:'الفرش والتجهيزات',en:'Furniture & fixtures',color:'#445b83',symbols:['F · قطعة أثاث','AP · جهاز','FX · إكسسوار']}

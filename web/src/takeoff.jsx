@@ -12,6 +12,8 @@ import {deriveEstimate} from './takeoff-estimate';
 import {EstimateEditor,EstimatePages} from './takeoff-estimate.jsx';
 import {estimateWorkbook} from './takeoff-estimate-export';
 import {DetailEditor} from './takeoff-details';
+import {MEPEditor,MEPSheets} from './takeoff-mep.jsx';
+import {mergeMEP,mergeGeneralMarkers,mepContext} from './takeoff-mep.js';
 import './takeoff.css';
 const providerNames={gemini:'Gemini',cloudflare:'Cloudflare'};
 const electricDefault={brand:'',series:'',color:'',discount:'0'};
@@ -99,15 +101,24 @@ export default function Takeoff({userId,clients=[]}){
    if(mounted.current)setNotice('تم تحليل '+outcome.done+' من '+sourcesToAnalyze.length+' · تعذر '+outcome.failed+' · متبقٍ '+outcome.remaining+Object.entries(providerCounts).map(([p,n])=>' · '+providerNames[p]+': '+n).join('')+(outcome.halted?' — يمكنك استكمال الملفات غير المحللة لاحقاً':''));
   }catch(e){if(mounted.current)setError(e.message);}finally{operation.current=false;if(mounted.current){setBusy('');setQueue(null);}}
  }
- async function removeSource(source){try{await deleteSource(key,source.id);}catch{cacheWarning();return;}if(!mounted.current)return;URL.revokeObjectURL(source.image);objectUrls.current.delete(source.image);setSources(s=>s.filter(x=>x.id!==source.id));setSelected('');setResults(r=>{const next={...r};delete next[source.id];return next;});}
+ async function removeSource(source){try{await deleteSource(key,source.id);}catch{cacheWarning();return;}if(!mounted.current)return;URL.revokeObjectURL(source.image);objectUrls.current.delete(source.image);setSources(s=>s.filter(x=>x.id!==source.id));setDraft(d=>{const mepPlans={...d.mepPlans};delete mepPlans[source.id];return {...d,mepPlans,markers:(d.markers||[]).filter(m=>m.sourceId!==source.id),routes:(d.routes||[]).filter(r=>r.sourceId!==source.id)};});setSelected('');setResults(r=>{const next={...r};delete next[source.id];return next;});}
  function addSuggestion(r,source){setDraft(d=>({...d,rooms:[...d.rooms,{...newRoom(),...r,length:r.length??'',width:r.width??'',source:source.name+' | '+r.source,verified:false}]}));}
  async function proposeLayout(source){
   if(operation.current||!source)return;operation.current=true;setBusy('اقتراح توزيع الرموز على البلان…');setError('');setNotice('');
   try{
    const result=await api({kind:'plan',purpose:'layout',image:await toDataURL(source.blob),height:draft.height,construction:draft.construction});
    if(!result.annotations?.length){setNotice('لم يتم اقتراح مواضع واضحة. '+(result.missing||[]).join('؛ '));return;}
-   setDraft(d=>({...d,markers:[...(d.markers||[]).filter(m=>m.sourceId!==source.id||!m.ai),...result.annotations.map(m=>({...m,id:uid(),sourceId:source.id,ai:true}))]}));
+   setDraft(d=>({...d,markers:mergeGeneralMarkers(d,source.id,result.annotations,uid)}));
    setNotice('تم اقتراح '+result.annotations.length+' رمزاً على البلان؛ راجع مواضعها حسب التخصص قبل الاعتماد. '+(result.missing||[]).join('؛ '));
+  }catch(e){setError(e.message);}finally{operation.current=false;setBusy('');}
+ }
+ async function proposeMEP(source,group){
+  if(operation.current||!source||restoring)return;operation.current=true;setBusy(group==='EL'?'توزيع مفاتيح الكهرباء ونقاط الإضاءة…':'تحديد نقاط تغذية وصرف السباكة…');setError('');setNotice('');
+  try{
+   const result=await api({kind:'plan',purpose:'mep',mepGroup:group,image:await toDataURL(source.blob),context:mepContext(draft)});
+   if(!result.zones?.length||(!result.annotations?.length&&draft.mepPlans?.[source.id]?.[group])){setNotice('تعذر تحديد فراغات واضحة؛ تم الاحتفاظ بالنتائج السابقة. '+(result.missing||[]).join('؛ '));return;}
+   setDraft(d=>mergeMEP(d,source.id,group,result,uid));
+   setNotice('تم اقتراح '+result.annotations.length+' نقطة في '+result.zones.length+' فراغ. راجع المعاينة ثم صدّر PDF. '+(result.missing||[]).join('؛ '));
   }catch(e){setError(e.message);}finally{operation.current=false;setBusy('');}
  }
  async function output(kind){setBusy('تجهيز الملف…');setError('');try{
@@ -116,7 +127,7 @@ export default function Takeoff({userId,clients=[]}){
   if(!nodes.length)throw Error('أضف فراغات مؤكدة أولاً');
   await Promise.all(Array.from(exportRef.current.querySelectorAll('img')).map(img=>img.decode?.().catch(()=>{})));
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-  await pdfFromPages(nodes,kind==='estimate'?'AE-Detailed-Estimate.pdf':kind==='boq'?'AE-BOQ.pdf':'AE-Shop-Drawings-A3.pdf',kind==='shop'?'a3':'a4',kind==='shop');
+  await pdfFromPages(nodes,kind==='estimate'?'AE-Detailed-Estimate.pdf':kind==='boq'?'AE-BOQ.pdf':kind==='mep-el'?'AE-Electrical-Room-Drawings-A3.pdf':kind==='mep-pl'?'AE-Plumbing-Room-Drawings-A3.pdf':'AE-Shop-Drawings-A3.pdf',(kind==='shop'||kind.startsWith('mep-'))?'a3':'a4',kind==='shop'||kind.startsWith('mep-'));
  }catch(e){setError(e.message);}finally{setExportKind(null);setBusy('');}}
  async function outputExcel(){setBusy('تجهيز Excel…');setError('');try{const buffer=await estimateWorkbook(draft,estimated);saveFile('AE-Detailed-Estimate.xlsx',buffer,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');}catch(e){setError(e.message||'تعذر استخراج Excel');}finally{setBusy('');}}
  const active=sources.find(s=>s.id===selected),result=active&&results[active.id];const pages=Array.from({length:Math.max(1,Math.ceil(rows.length/10))},(_,i)=>rows.slice(i*10,(i+1)*10));
@@ -150,14 +161,16 @@ export default function Takeoff({userId,clients=[]}){
    {!!draft.observations.length&&<details><summary>نتائج تحليل الرندرات والبلانات</summary>{draft.observations.map((o,i)=><p key={i}>{o.file} | {o.room} | {o.trade}: {o.description} — {o.evidence}</p>)}</details>}{!!draft.missing.length&&<details><summary>بيانات تحتاج استكمال</summary>{draft.missing.map((m,i)=><p key={i}>{m}</p>)}</details>}
   </section>
   <section className="panel takeoff-section"><h3>اللوحات والتصدير</h3><p className="takeoff-note">ولّد الحزمة أولاً لإخراج لوحات التخصصات على البلان الأصلي وفهرس اللوحات وجداول التشطيبات. يمكنك وضع الرموز على البلان ومعايرته. مسارات الخدمات والتفاصيل غير المتوفرة تحتاج تنسيقاً هندسياً؛ لا تعتبر اللوحات إصداراً تنفيذياً معتمداً.</p><div className="takeoff-actions"><Button disabled={!!busy||!rows.length} onClick={()=>output('boq')}><Download size={17}/>الحصر والمقايسة PDF</Button><Button disabled={!!busy||(!sheets.length&&!sources.some(s=>s.kind==='plan')&&!draft.packageGenerated)} onClick={()=>output('shop')}><Download size={17}/>لوحات A3 PDF</Button><Button variant="outline" disabled={!sheets.length||!!busy} onClick={()=>saveFile('AE-Room-Geometry.dxf',makeDxf(draft.rooms,draft.height),'application/dxf')}>DXF بالمليمتر</Button><Button variant="outline" onClick={()=>saveFile('AE-Takeoff-Draft.json',JSON.stringify(draft,null,2),'application/json')}>حفظ نسخة المسودة</Button></div>
+  <MEPEditor draft={draft} setDraft={setDraft} sources={sources} busy={!!busy||restoring} aiReady={!!status?.configured} onGenerate={proposeMEP} onPDF={output}/>
   {draft.packageGenerated&&<DrawingEditor draft={draft} setDraft={setDraft} sources={sources} busy={!!busy} aiReady={!!status?.configured} onPropose={proposeLayout} onDownload={data=>saveFile('AE-Plan-Overlay.dxf',data,'application/dxf')}/>}
   {draft.packageGenerated&&<DetailEditor draft={draft} setDraft={setDraft}/>}
   {sheets.map(r=><details key={r.id}><summary>معاينة {r.name}</summary><RoomDrawing room={r} height={draft.height}/></details>)}
   </section>
   <div className="takeoff-export" ref={exportRef} aria-hidden="true">
-   {exportKind==='estimate'?<EstimatePages draft={draft} rows={estimated} logo={logo}/>:exportKind&&(draft.packageGenerated?<>{exportKind==='boq'?<PackageBOQPages draft={draft} rows={rows} logo={logo}/>:<PackageDrawingPages draft={draft} logo={logo} sources={sources} rows={rows} RoomDrawing={RoomDrawing}/>}</>:<>
+   {exportKind?.startsWith('mep-')?<MEPSheets draft={draft} sources={sources} logo={logo} group={exportKind==='mep-el'?'EL':'PL'}/>:exportKind==='estimate'?<EstimatePages draft={draft} rows={estimated} logo={logo}/>:exportKind&&(draft.packageGenerated?<>{exportKind==='boq'?<PackageBOQPages draft={draft} rows={rows} logo={logo}/>:<><PackageDrawingPages draft={draft} logo={logo} sources={sources} rows={rows} RoomDrawing={RoomDrawing}/><MEPSheets draft={draft} logo={logo} sources={sources}/></>}</>:<>
    {pages.map((page,i)=><div className="takeoff-boq-page" key={i}><DocHeader logo={logo} title="حصر الكميات والمقايسة" project={draft.project} index={'BOQ '+(i+1)+'/'+pages.length}/><p>ارتفاع الخرسانة: {draft.height||'غير محدد'} م · حالة الاستلام: {draft.construction||'غير محددة'} · إجمالي مراجع ومُسعّر: {money(verifiedTotal)} ج.م · بنود غير مكتملة: {pending}</p>{electrical.brand&&<p>تشطيب الكهرباء: {electrical.brand} / {electrical.series||'تحدد لاحقاً'} / {electrical.color||'غير محدد'} · خصم مرجعي {electrical.discount||'0'}%</p>}<table><thead><tr><th>الفراغ / البند</th><th>البيان</th><th>المعادلة / المرجع</th><th>الكمية</th><th>الوحدة</th><th>سعر الوحدة</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody>{page.map(r=><tr key={r.id}><td>{r.room} · {r.trade}</td><td>{r.description}</td><td>{r.formula}<br/>{r.source}</td><td>{value(r.qty)}</td><td>{r.unit}</td><td>{money(r.price)}</td><td>{money(r.total)}</td><td>{r.verified?'كمية مراجعة':'غير مراجعة'}</td></tr>)}</tbody></table><footer>مسودة حصر — الكميات والأسعار غير المكتملة لا تمثل مقايسة نهائية</footer></div>)}
    {sources.filter(s=>s.kind==='plan').map((source,i)=><div className="takeoff-sheet" key={source.id}><DocHeader logo={logo} title="البلان المرجعي المرفوع · REFERENCE PLAN" project={draft.project} index={'REF-'+(i+1)}/><img className="takeoff-reference" src={source.image} alt={source.name}/><footer>{source.name} · مرجع مستخدم — لا يمثل لوحة تنفيذية جديدة</footer></div>)}{sheets.map((r,i)=><div className="takeoff-sheet" key={r.id}><DocHeader logo={logo} title="لوحة أبعاد الفراغ · SHOP DRAWING DRAFT" project={draft.project} index={'SD-'+String(i+1).padStart(2,'0')}/><div className="takeoff-sheet-body"><RoomDrawing room={r} height={draft.height}/><aside><h2>{r.name}</h2><p>مرجع القياس: {r.source}</p><p>الأرضية: {r.floorFinish||'لم تحدد'}</p><p>الحوائط: {r.wallFinish||'لم تحدد'}</p><p>السقف: {r.ceilingFinish||'لم يحدد'}</p><p>المقاسات بالمليمتر. المسقط والواجهات توضيحية بمقياس متناسب مستقل، لا تستخدم القياس من الورقة.</p><p>الفتحات، الميول والتفاصيل التنفيذية ومسارات الخدمات غير موضحة. يلزم اعتماد المهندس المختص.</p></aside></div><footer>AE DESIGNS · PRELIMINARY / NOT FOR CONSTRUCTION · A3</footer></div>)}
+   {exportKind==='shop'&&<MEPSheets draft={draft} logo={logo} sources={sources}/>}
   </>)}
   </div>
  </div>;
