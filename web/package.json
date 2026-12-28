@@ -14,7 +14,7 @@
     "test:pwa": "node --test src/pwa.test.js",
     "test:sync": "node --test src/sync-safety.test.js",
     "test:navigation": "node --test src/navigation-motion.test.js",
-    "test:takeoff": "node --test src/takeoff-model.test.js src/takeoff-sources.test.js tests/takeoff-ai.test.js src/takeoff-package.test.js src/takeoff-estimate.test.js src/takeoff-mep.test.js",
+    "test:takeoff": "node --test src/takeoff-model.test.js src/takeoff-sources.test.js tests/takeoff-ai.test.js src/takeoff-package.test.js src/takeoff-estimate.test.js src/takeoff-mep.test.js src/takeoff-workflow.test.js",
     "test:takeoff-live": "node scripts/verify-takeoff-ai.mjs"
   },
   "dependencies": {

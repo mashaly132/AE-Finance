@@ -6,12 +6,13 @@ export async function estimateWorkbook(draft,rows){
  const details=wb.addWorksheet('تفصيل المقايسة',{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
  const summary=wb.addWorksheet('ملخص البنود',{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
  const material=wb.addWorksheet('تجميع الخامات',{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
+ const labor=wb.addWorksheet('تجميع المصنعيات',{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
  const assumptions=wb.addWorksheet('افتراضات وأسعار',{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
  const headers=(ws,values,widths)=>{ws.addRow(values);ws.columns.forEach((c,i)=>c.width=widths[i]||18);ws.getRow(1).height=26;ws.getRow(1).eachCell(c=>{c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF203B48'}};c.font={bold:true,color:{argb:'FFFFFFFF'}};c.alignment={horizontal:'center',vertical:'middle'};});};
  headers(details,['الكود','الفراغ','البند','التصنيف','الخامة أو العمل','الوحدة','الكمية','سعر الوحدة ج.م','الإجمالي ج.م','المعادلة / طريقة القياس','الحالة','مصدر السعر','تاريخ السعر','استبعاد'],[15,22,22,15,45,12,14,16,17,65,25,65,18,12]);
  const sourceRows=rows.map((r,i)=>({...r,serial:i+1}));
  sourceRows.forEach((r,i)=>{
-  const n=i+2;const row=details.addRow([r.serial,r.room,r.trade,r.bucket,r.name,r.unit,r.qty,r.rate,{formula:'IF(OR(G'+n+'="",H'+n+'="",N'+n+'="نعم"),"",ROUND(G'+n+'*H'+n+',2))',result:r.amount??undefined},r.basis,r.quality,r.source,r.date,r.excluded?'نعم':'لا']);
+  const n=i+2;const row=details.addRow([r.serial,r.room,r.trade,r.bucket,r.name,r.unit,r.qty,r.rate,{formula:'IF(OR(G'+n+'="",H'+n+'="",N'+n+'="نعم"),"",ROUND(G'+n+'*H'+n+',2))',result:r.amount??undefined},r.basis,r.quality,[r.source,r.priceStatus].filter(Boolean).join(' | '),r.date,r.excluded?'نعم':'لا']);
   row.getCell(7).numFmt='#,##0.000';row.getCell(8).numFmt='#,##0.00';row.getCell(9).numFmt='#,##0.00';
   for(const idx of [7,8,14])row.getCell(idx).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF3DA'}};
   row.alignment={vertical:'top',wrapText:true};row.height=44;
@@ -33,10 +34,19 @@ export async function estimateWorkbook(draft,rows){
   const n=material.rowCount+1;const quantity=rs.some(r=>r.qty!==null)?rs.reduce((s,r)=>s+(r.qty??0),0):null;
   material.addRow([rs[0].name,rs[0].unit,{formula:'SUMIFS('+q+'$G$2:$G$'+last+','+q+'$E$2:$E$'+last+',A'+n+','+q+'$F$2:$F$'+last+',B'+n+','+q+'$D$2:$D$'+last+',"خامات",'+q+'$N$2:$N$'+last+',"لا")',result:quantity??0},{formula:'SUMIFS('+q+'$I$2:$I$'+last+','+q+'$E$2:$E$'+last+',A'+n+','+q+'$F$2:$F$'+last+',B'+n+','+q+'$D$2:$D$'+last+',"خامات",'+q+'$N$2:$N$'+last+',"لا")',result:rs.reduce((s,r)=>s+(r.amount??0),0)}]);material.getRow(n).getCell(3).numFmt='#,##0.000';material.getRow(n).getCell(4).numFmt='#,##0.00';
  }
+ headers(labor,['المصنعية','الوحدة','إجمالي الكمية المعروفة','إجمالي التكلفة المعروفة'],[52,15,26,25]);
+ const laborGroups=new Map();
+ for(const r of rows.filter(r=>r.bucket==='مصنعية'&&!r.excluded)){const k=r.name+'|'+r.unit;if(!laborGroups.has(k))laborGroups.set(k,[]);laborGroups.get(k).push(r);}
+ for(const rs of laborGroups.values()){
+  const n=labor.rowCount+1;
+  const f=(col)=>'SUMIFS('+q+'$'+col+'$2:$'+col+'$'+last+','+q+'$E$2:$E$'+last+',A'+n+','+q+'$F$2:$F$'+last+',B'+n+','+q+'$D$2:$D$'+last+',"مصنعية",'+q+'$N$2:$N$'+last+',"لا")';
+  labor.addRow([rs[0].name,rs[0].unit,{formula:f('G'),result:rs.reduce((s,r)=>s+(r.qty??0),0)},{formula:f('I'),result:rs.reduce((s,r)=>s+(r.amount??0),0)}]);labor.getRow(n).getCell(3).numFmt='#,##0.000';labor.getRow(n).getCell(4).numFmt='#,##0.00';
+ }
  headers(assumptions,['نوع','البيان','القيمة / السعر','الوحدة','مرجع','تاريخ / ملاحظة'],[15,57,17,14,65,35]);
  const factors=estimateParameters(draft);
  for(const [k,f] of Object.entries(factorBook))assumptions.addRow(['معامل تقدير',f[0],factors[k],'','','يعدل من البرنامج؛ الكميات في ورقة التفاصيل قابلة للتعديل']);
  for(const [k,v] of Object.entries(priceBook))assumptions.addRow(['سعر مرجعي',v.name,Object.hasOwn(draft.estimateRates||{},k)?(draft.estimateRates[k]===''?null:Number(draft.estimateRates[k])):v.rate,v.unit,v.source,v.date+' '+v.range]);
+ for(const [k,v] of Object.entries(draft.materialRates||{}))assumptions.addRow(['سعر مواصفة مختارة',k,v===''?null:Number(v),'','سعر مدخل من المكتب','']);
  assumptions.eachRow((r,i)=>{if(i>1)r.alignment={vertical:'top',wrapText:true};});
  return wb.xlsx.writeBuffer();
 }

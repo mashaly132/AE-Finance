@@ -163,3 +163,9 @@ test('dedicated MEP mode sends room context and preserves valid per-room markers
   assert.equal(outcome.status,200);assert.equal(outcome.body.annotations[0].symbol,7);assert.equal(outcome.body.zones[0].name,'حمام');assert.equal(outcome.body.rooms.length,0);
  }
 });
+test('combined render request extracts finishes and clean wall fronts in one call',async()=>{
+ const front={room:'غرفة',label:'حائط TV',axis:'length',note:'نسب تقديرية',elements:[{type:'clad',x:.1,y:.1,w:.5,h:.5,description:'خشب',evidence:'مرئي'}]};
+ const payload={rooms:[],observations:result.observations,missing:[],fronts:[front],frontMissing:[]};
+ const outcome=await analyzeWithFallback({...body,kind:'render',purpose:'project-render',context:{rooms:['غرفة']}},{env,fetcher:async(url,opts)=>{const p=JSON.parse(opts.body);assert.ok(p.generationConfig.responseJsonSchema.properties.fronts);return response({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(payload)}]}}]});}});
+ assert.equal(outcome.status,200);assert.equal(outcome.body.fronts.length,1);assert.equal(outcome.body.observations.length,1);
+});

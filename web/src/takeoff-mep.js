@@ -11,7 +11,11 @@ export function normalizeMEP(p,group){
  for(const z of p.zones.slice(0,50)){
   const id=clean(z?.id,50),name=clean(z?.name),b=z?.bounds;
   if(!id||!name||seen.has(id)||!b||![b.x,b.y,b.w,b.h].every(fraction)||b.w<.015||b.h<.015||b.x+b.w>1.000001||b.y+b.h>1.000001)continue;
-  seen.add(id);zones.push({id,name,bounds:{x:b.x,y:b.y,w:Math.min(b.w,1-b.x),h:Math.min(b.h,1-b.y)},note:clean(z.note,180)});
+  const bounds={x:b.x,y:b.y,w:Math.min(b.w,1-b.x),h:Math.min(b.h,1-b.y)};
+  const outline=Array.isArray(z.outline)&&z.outline.length>=3&&z.outline.length<=40&&z.outline.every(p=>p&&inBounds(p,bounds))?z.outline.map(p=>({x:p.x,y:p.y})):[];
+  const openings=(Array.isArray(z.openings)?z.openings:[]).slice(0,20).filter(o=>['door','window'].includes(o?.type)&&o.a&&o.b&&inBounds(o.a,bounds)&&inBounds(o.b,bounds)).map(o=>({type:o.type,a:{x:o.a.x,y:o.a.y},b:{x:o.b.x,y:o.b.y}}));
+  const dimension=v=>typeof v==='number'&&v>0&&v<200?v:null;
+  seen.add(id);zones.push({id,name,bounds,note:clean(z.note,180),outline,openings,horizontalM:clean(z.dimensionSource)?dimension(z.horizontalM):null,verticalM:clean(z.dimensionSource)?dimension(z.verticalM):null,dimensionSource:clean(z.dimensionSource,140)});
  }
  const annotations=[],keys=new Set();
  for(const m of p.annotations.slice(0,180)){
@@ -19,7 +23,7 @@ export function normalizeMEP(p,group){
   if(!zone||!mepGroups[group].includes(m.discipline)||!Number.isInteger(m.symbol)||m.symbol<0||m.symbol>=limits[m.discipline]||!inBounds(m,zone.bounds)||!evidence||!note)continue;
   const key=[zone.id,m.discipline,m.symbol,m.x.toFixed(3),m.y.toFixed(3)].join('|');
   if(keys.has(key))continue;keys.add(key);
-  annotations.push({zoneId:zone.id,room:zone.name,discipline:m.discipline,symbol:m.symbol,x:m.x,y:m.y,note,evidence});
+  annotations.push({zoneId:zone.id,room:zone.name,discipline:m.discipline,symbol:m.symbol,x:m.x,y:m.y,note,evidence,...(['top','right','bottom','left','unknown'].includes(m.wall)?{wall:m.wall}:{}),...(typeof m.offsetM==='number'&&m.offsetM>=0&&m.offsetM<200?{offsetM:m.offsetM}:{}),...(typeof m.heightM==='number'&&m.heightM>=0&&m.heightM<20?{heightM:m.heightM}:{})});
  }
  if(!zones.length&&!missing.length)throw Error('Empty MEP output');
  if(p.annotations.length>annotations.length)missing.push('تم استبعاد رموز مكررة أو غير مكتملة أو خارج منطقة الفراغ.');
@@ -34,7 +38,7 @@ export function mergeMEP(draft,sourceId,group,result,uid){
   const zone=zones.find(z=>z.id===m.zoneId);if(!zone)continue;
   markers.push({...m,room:zone.name,id:uid(),sourceId,ai:true,mep:true,mepGroup:group});
  }
- return {...draft,mepPlans:{...draft.mepPlans,[sourceId]:{...previous,[group]:{zones,missing:result.missing,provider:result.provider}}},markers};
+ return {...draft,mepPlans:{...draft.mepPlans,[sourceId]:{...previous,[group]:{zones,missing:result.missing,provider:result.provider,version:result.shopVersion||1}}},markers};
 }
 export function mergeGeneralMarkers(draft,sourceId,annotations,uid){
  const groups=draft.mepPlans?.[sourceId]||{},covered=Object.keys(groups).flatMap(g=>mepGroups[g]||[]);
